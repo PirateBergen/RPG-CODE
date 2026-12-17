@@ -1,4 +1,4 @@
-const DRAFT_ABILITY_VISUALS={slash:'Entaille',projectile:'Projectile magique',fire:'Flammes',frost:'Givre',lightning:'Éclair',heal:'Halo de soin',shield:'Bouclier',smoke:'Brume sombre',swarm:'Nuée de particules'}
+const DRAFT_ABILITY_VISUALS={none:'Aucun effet ajouté',slash:'Entaille',projectile:'Projectile magique',fire:'Flammes',frost:'Givre',lightning:'Éclair',heal:'Halo de soin',shield:'Bouclier',smoke:'Brume sombre',swarm:'Nuée de particules'}
 function setDraftAbility(definition,heroId,ability,ownerKind='character') {
   if(!['character','enemy'].includes(ownerKind))throw Error('Type de propriétaire inconnu')
   const key=ownerKind==='enemy'?'bestiary':'characters',actors=definition[key] || []
@@ -15,20 +15,24 @@ function removeDraftAbility(definition,heroId,id,ownerKind='character') {
   if(!actors.find(c=>c.id===heroId)?.abilities?.some(a=>a.id===id))throw Error('Capacité introuvable')
   return createCampaignDefinition({...definition,[key]:actors.map(c=>c.id===heroId?{...c,abilities:c.abilities.filter(a=>a.id!==id)}:c)})
 }
-function createDraftAbilityPanel({getDefinition,replaceDefinition,changed,message}) {
+function createDraftAbilityPanel({animationWorkshop,getDefinition,replaceDefinition,changed,message}) {
   const $=id=>document.getElementById(id)
+  const imageMotion=createDraftImageMotionPlayer($('abilityMotionLayer'))
   const progression=createDraftAbilityProgression()
   const sequenceEditor=createDraftSequenceEditor({onPreview:quickPreview})
   const sequencePlayer=createDraftSequencePlayer($('abilityStage'),$('abilityFx'),text=>{$('abilityPhaseStatus').textContent=text})
-  let heroId=null,ownerKind='character',selected=null,image=null,generation=0,sequence=0,pending=0,previewTimer=null,previewAbility=null
+  let heroId=null,ownerKind='character',selected=null,image=null,generation=0,sequence=0,pending=0,previewTimer=null,previewAbility=null,motion=null
   const owner=()=>getDefinition()[ownerKind==='enemy'?'bestiary':'characters']?.find(c=>c.id===heroId)
   for(const [value,label] of Object.entries(DRAFT_ABILITY_VISUALS)){const option=document.createElement('option');option.value=value;option.textContent=label;$('abilityPreset').append(option)}
   function picture(){$('abilityImagePreview').hidden=!image;if(image)$('abilityImagePreview').src=image;else $('abilityImagePreview').removeAttribute('src');$('abilityImageRemove').disabled=!image}
+  function motionUi(){$('abilityMotionInfo').textContent=motion?'Image animée · '+(motion.duration/1000)+' s. Choisissez « Aucun effet ajouté » pour afficher uniquement cette image.':'Aucune animation d’image ajoutée.';$('abilityMotionRemove').disabled=!motion}
+  $('abilityMotionOpen').addEventListener('click',()=>animationWorkshop.open({animation:motion,image:image || '',mode:'attack',title:'Animation de l’attaque',onApply:value=>{motion=value;motionUi()}}))
+  $('abilityMotionRemove').addEventListener('click',()=>{motion=null;motionUi()})
   function kind(){$('abilityImagePanel').hidden=$('abilityKind').value!=='special'}
   $('abilityKind').addEventListener('change',kind)
   function read() {
     if(pending)throw Error('Attendez la fin de la préparation de l’image.')
-    const value={id:selected || 'ability-'+crypto.randomUUID(),kind:$('abilityKind').value,name:$('abilityName').value.trim(),description:$('abilityDescription').value,type:$('abilityType').value,dice:Number($('abilityDice').value),stat:$('abilityStat').value,target:$('abilityTarget').value,effect:{kind:$('abilityEffect').value,value:$('abilityEffectValue').valueAsNumber,turns:$('abilityEffectTurns').valueAsNumber},visual:{preset:$('abilityPreset').value,color:$('abilityColor').value,intensity:Number($('abilityIntensity').value),...($('abilityKind').value==='special'&&image?{image}:{})}}
+    const value={id:selected || 'ability-'+crypto.randomUUID(),kind:$('abilityKind').value,name:$('abilityName').value.trim(),description:$('abilityDescription').value,type:$('abilityType').value,dice:Number($('abilityDice').value),stat:$('abilityStat').value,target:$('abilityTarget').value,effect:{kind:$('abilityEffect').value,value:$('abilityEffectValue').valueAsNumber,turns:$('abilityEffectTurns').valueAsNumber},visual:{preset:$('abilityPreset').value,color:$('abilityColor').value,intensity:Number($('abilityIntensity').value),...($('abilityKind').value==='special'&&image?{image}:{}),...(motion?{animation:motion}:{})}}
     for(const key of ['powerMin','powerMax','cooldown','uses'])value[key]=$('ability-'+key).valueAsNumber
     const sequence=sequenceEditor.read();if(sequence)value.visual.sequence=sequence
     return createCampaignAbilities([{...value,...progression.read()}])[0]
@@ -48,7 +52,7 @@ function createDraftAbilityPanel({getDefinition,replaceDefinition,changed,messag
     $('legacyAbilities').textContent=old.length?'Attaques du modèle conservées : '+old.map(a=>a.name).join(', ')+'. Leur conversion vers ce créateur sera traitée séparément.':''
   }
   function edit(ability,newKind='normal') {
-    progression.open(ability)
+    motion=ability?.visual.animation?copyCampaignContent(ability.visual.animation):null;motionUi();progression.open(ability)
     selected=ability?.id || null;generation++;pending=0;image=ability?.visual.image || null;picture();$('abilityImageFile').value=''
     $('abilityKind').value=ability?.kind || newKind;kind();$('abilityName').value=ability?.name || '';$('abilityDescription').value=ability?.description || '';$('abilityType').value=ability?.type || 'damage';$('abilityDice').value=ability?.dice || 6;$('abilityStat').value=ability?.stat || 'force';$('abilityTarget').value=ability?.target || 'enemy'
     for(const [key,value] of Object.entries({powerMin:4,powerMax:8,cooldown:0,uses:0}))$('ability-'+key).value=ability?.[key] ?? value
@@ -77,15 +81,15 @@ function createDraftAbilityPanel({getDefinition,replaceDefinition,changed,messag
   $('abilityPreviewScene').addEventListener('change',setBackdrop)
   $('abilityPreviewPart').addEventListener('change',replay)
   function play(ability) {
-    clearTimeout(previewTimer);sequencePlayer.cancel();if(ability.visual.sequence){sequencePlayer.play(ability,$('abilityPreviewPart').value);return}
+    clearTimeout(previewTimer);sequencePlayer.cancel();imageMotion.stop();if(ability.visual.animation)imageMotion.play(ability.visual.animation,{anchors:draftImageMotionAnchors($('abilityStage'),$('abilityPreviewActor'),$('abilityPreviewTarget'))});if(ability.visual.sequence){sequencePlayer.play(ability,$('abilityPreviewPart').value);return}
     $('abilityPhaseStatus').textContent='Animation simple';const stage=$('abilityStage'),effects=$('abilityFx');effects.replaceChildren();stage.className='ability-stage';stage.style.setProperty('--ability-color',ability.visual.color)
     void stage.offsetWidth;stage.classList.add('playing','intensity-'+ability.visual.intensity,'preset-'+ability.visual.preset)
     const count=ability.visual.preset==='swarm'?18:ability.visual.preset==='frost'?9:1
-    for(let i=0;i<count;i++){const spark=document.createElement('span');spark.className='ability-spark';spark.style.setProperty('--particle',String(i));effects.append(spark)}
-    if(ability.visual.image){const artwork=document.createElement('img');artwork.src=ability.visual.image;artwork.alt='Illustration de la capacité';artwork.className='ability-artwork';effects.append(artwork)}
+    for(let i=0;i<(ability.visual.preset==='none'?0:count);i++){const spark=document.createElement('span');spark.className='ability-spark';spark.style.setProperty('--particle',String(i));effects.append(spark)}
+    if(ability.visual.image&&!ability.visual.animation){const artwork=document.createElement('img');artwork.src=ability.visual.image;artwork.alt='Illustration de la capacité';artwork.className='ability-artwork';effects.append(artwork)}
     previewTimer=setTimeout(()=>{stage.className='ability-stage';effects.replaceChildren()},2400)
   }
-  $('abilityPreview').addEventListener('close',()=>{clearTimeout(previewTimer);sequencePlayer.cancel();$('abilityFx').replaceChildren();$('abilityStage').className='ability-stage';$('abilityReplay').onclick=null;previewAbility=null;$('abilityAnnouncement').textContent='';$('abilityPreviewError').textContent=''})
+  $('abilityPreview').addEventListener('close',()=>{imageMotion.stop();clearTimeout(previewTimer);sequencePlayer.cancel();$('abilityFx').replaceChildren();$('abilityStage').className='ability-stage';$('abilityReplay').onclick=null;previewAbility=null;$('abilityAnnouncement').textContent='';$('abilityPreviewError').textContent=''})
   $('abilityPreviewClose').addEventListener('click',()=>$('abilityPreview').close())
   $('abilityTest').addEventListener('click',()=>{try{preview(read())}catch(e){$('abilityError').textContent=e.message}})
   $('addNormalAbility').addEventListener('click',()=>edit(null,'normal'));$('addSpecialAbility').addEventListener('click',()=>edit(null,'special'))

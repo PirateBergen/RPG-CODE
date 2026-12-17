@@ -7,6 +7,7 @@
       "engine/campaigns/catalogs.js",
       "engine/campaigns/content-catalogs.js",
       "engine/campaigns/rules.js",
+      "engine/campaigns/image-animation.js",
       "engine/campaigns/ability-sequence.js",
       "engine/campaigns/abilities.js",
       "engine/campaigns/bestiary.js",
@@ -337,6 +338,8 @@
       "platform/storage/draft-audio.js",
       "presentation/audio/draft-map-audio.js",
       "interface/editor/character-profile.js",
+      "presentation/image-motion.js",
+      "interface/editor/animation-workshop.js",
       "interface/editor/characters.js",
       "interface/editor/locations.js",
       "interface/editor/ability-progression.js",
@@ -363,7 +366,8 @@
       "interface/editor/ability-sequence.css",
       "interface/editor/gm-workspace.css",
       "interface/editor/gm-actions.css",
-      "interface/editor/campaign-play-view.css"
+      "interface/editor/campaign-play-view.css",
+      "interface/editor/animation-workshop.css"
     ]
   }
 }

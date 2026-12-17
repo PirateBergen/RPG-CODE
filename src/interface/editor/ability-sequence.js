@@ -58,7 +58,7 @@ function createDraftSequencePlayer(stage,effects,onPhase) {
       if(p.flash){const flash=document.createElement('div');flash.className='sequence-flash';effects.append(flash)}
       const particles=document.createElement('div');particles.className='sequence-particles';particles.style.transform=`scale(${(p.direction==='reverse'?-1:1)*p.size/100},${p.size/100})`;effects.append(particles)
       if(p.effect!=='none')for(let i=0;i<(p.effect==='swarm'?18:p.effect==='frost'?9:1);i++){const spark=document.createElement('span');spark.className='ability-spark';spark.style.setProperty('--particle',String(i));spark.style.animationDuration=p.duration+'ms';particles.append(spark)}
-      const images=p.images.length?p.images:key==='launch'&&ability.visual.image?[{image:ability.visual.image,motion:'fade',position:'center'}]:[]
+      const images=p.images.length?p.images:key==='launch'&&ability.visual.image&&!ability.visual.animation?[{image:ability.visual.image,motion:'fade',position:'center'}]:[]
       for(const item of images){const image=document.createElement('img');image.src=item.image;image.alt='Élément de la spéciale';image.className='sequence-artwork motion-'+item.motion;image.style.left={actor:'5%',center:'30%',target:'55%'}[item.position];image.style.width=40*p.size/100+'%';image.style.animationDuration=p.duration+'ms';effects.append(image)}
     }
     for(const [key,phase]of phases){if(!delay)show(key,phase);else later(()=>show(key,phase),delay,token);delay+=phase.duration}

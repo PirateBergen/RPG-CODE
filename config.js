@@ -141,6 +141,17 @@ function applyCampaignRule(name, args, fallback, rules = ACTIVE_CAMPAIGN_RULES, 
   const value=handler(...args)
   return value === undefined ? fallback : value
 }
+// Serializable image motion, shared by abilities and GM scenes.
+function createCampaignImageAnimation(input){
+  if(!input||input.version!==1||typeof input.image!=='string'||input.image.length>600000||!/^data:image\/(?:jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]*={0,2}$/.test(input.image)||!Number.isSafeInteger(input.duration)||input.duration<200||input.duration>15000||!['linear','ease-in','ease-out','ease-in-out'].includes(input.easing))throw Error('Importez une image et choisissez une durée de 0,2 à 15 secondes.')
+  const point=value=>{
+    if(!value||!['scene','actor','target'].includes(value.anchor)||!Number.isFinite(value.x)||!Number.isFinite(value.y)||value.x<(value.anchor==='scene'?0:-100)||value.x>100||value.y<(value.anchor==='scene'?0:-100)||value.y>100||!Number.isFinite(value.scale)||value.scale<10||value.scale>400||!Number.isFinite(value.rotation)||Math.abs(value.rotation)>360||!Number.isFinite(value.opacity)||value.opacity<0||value.opacity>1)throw Error('Position, taille, rotation ou opacité de l’image invalide.')
+    return {anchor:value.anchor,x:value.x,y:value.y,scale:value.scale,rotation:value.rotation,opacity:value.opacity}
+  }
+  return {version:1,image:input.image,duration:input.duration,easing:input.easing,from:point(input.from),to:point(input.to)}
+}
+function campaignImagePoint(point,anchors={}){const anchor=point.anchor==='scene'?{x:0,y:0}:anchors[point.anchor] || {x:point.anchor==='actor'?20:80,y:52};return {...point,x:anchor.x+point.x,y:anchor.y+point.y}}
+function draftImageAnimationDefaults(mode='event',image=''){const point=(anchor,x,y,opacity=1)=>({anchor,x,y,scale:100,rotation:0,opacity});return {version:1,image,duration:1600,easing:'ease-in-out',from:mode==='attack'?point('actor',0,0):point('scene',50,75,0),to:mode==='attack'?point('target',0,0):point('scene',50,35)}}
 const CAMPAIGN_SEQUENCE_PHASES={preparation:'Préparation',launch:'Lancement',impact:'Impact'}
 const CAMPAIGN_SEQUENCE_EFFECTS=['none','slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm','beam','wave','explosion','mark']
 function createCampaignAbilitySequence(input,kind) {
@@ -171,7 +182,7 @@ function createCampaignAbilities(input) {
     const e=a.effect,v=a.visual
     if(!e||!['none','damageReduction','damageBoost','poison','stun'].includes(e.kind)||!Number.isSafeInteger(e.value)||e.value<0||e.value>100||!Number.isSafeInteger(e.turns)||e.turns<0||e.turns>100)throw Error('Effet de capacité invalide')
     if(e.kind!=='none'&&e.turns<1)throw Error('Précisez la durée de l’effet (au moins un tour).')
-    if(!v||!['slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm'].includes(v.preset)||!/^#[a-f0-9]{6}$/i.test(v.color)||![1,2,3].includes(v.intensity))throw Error('Visuel de capacité invalide')
+    if(!v||!['none','slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm'].includes(v.preset)||!/^#[a-f0-9]{6}$/i.test(v.color)||![1,2,3].includes(v.intensity))throw Error('Visuel de capacité invalide')
     if(v.image!==undefined&&(a.kind!=='special'||typeof v.image!=='string'||v.image.length>600000||!/^data:image\/(?:jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]*={0,2}$/.test(v.image)))throw Error('Image de spéciale invalide')
     const extra={}
     if(a.growth!==undefined){
@@ -194,7 +205,7 @@ function createCampaignAbilities(input) {
         return {level:tier.level,powerMin:tier.powerMin,powerMax:tier.powerMax,intensity:tier.intensity}
       }).sort((a,b)=>a.level-b.level)
     }
-    return {id:a.id,kind:a.kind,name:a.name,description:a.description,type:a.type,dice:a.dice,stat:a.stat,target:a.target,powerMin:a.powerMin,powerMax:a.powerMax,cooldown:a.cooldown,uses:a.uses,effect:{kind:e.kind,value:e.value,turns:e.turns},visual:{preset:v.preset,color:v.color,intensity:v.intensity,...(v.image?{image:v.image}:{}),...(v.sequence!==undefined?{sequence:createCampaignAbilitySequence(v.sequence,a.kind)}:{})},...extra}
+    return {id:a.id,kind:a.kind,name:a.name,description:a.description,type:a.type,dice:a.dice,stat:a.stat,target:a.target,powerMin:a.powerMin,powerMax:a.powerMax,cooldown:a.cooldown,uses:a.uses,effect:{kind:e.kind,value:e.value,turns:e.turns},visual:{preset:v.preset,color:v.color,intensity:v.intensity,...(v.image?{image:v.image}:{}),...(v.animation!==undefined?{animation:createCampaignImageAnimation(v.animation)}:{}),...(v.sequence!==undefined?{sequence:createCampaignAbilitySequence(v.sequence,a.kind)}:{})},...extra}
   })
 }
 function resolveCampaignAbilityLevel(ability,level) {
@@ -325,7 +336,7 @@ function recalculateCampaignStatusActor(input){
 function applyCampaignStatusToActor(input,step){const actor=copyCampaignContent(input);actor.statuses=(actor.statuses || []).filter(effect=>effect.effectId!==step.effectId);if(step.operation==='apply')actor.statuses.push({effectId:step.effectId,label:step.label,category:step.category,modifier:step.modifier,value:step.value,remaining:step.duration==='rounds'?step.rounds:null});return recalculateCampaignStatusActor(actor)}
 function advanceCampaignActionRound(input){const state=copyCampaignContent(input),tick=actor=>recalculateCampaignStatusActor({...actor,statuses:(actor.statuses || []).map(effect=>effect.remaining===null?effect:{...effect,remaining:effect.remaining-1}).filter(effect=>effect.remaining===null||effect.remaining>0)});state.characters=Object.fromEntries(Object.entries(state.characters).map(([id,actor])=>[id,tick(actor)]));if(state.combat?.active)state.combat.enemies=state.combat.enemies.map(tick);state.round=(state.round || 0)+1;return state}
 function resolveCampaignActionDamage(source,target,base){if(!Number.isFinite(base)||base<0)throw Error('Dégâts de base invalides.');return Math.round(base*(1+(source?.damageDealtPct || 0)/100)*(1+(target?.damageTakenPct || 0)/100)*100)/100}
-const CAMPAIGN_GM_STEP_KINDS=['text','npc','image','sound','effect','clear','health','combat','status']
+const CAMPAIGN_GM_STEP_KINDS=['text','npc','image','sound','effect','clear','health','combat','status','imageMotion']
 const CAMPAIGN_GM_EFFECTS=['none','slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm','beam','wave','explosion','mark']
 function createCampaignGmActions(input,definition){
   if(!Array.isArray(input)||input.length>100)throw Error('100 boutons MJ maximum par campagne.')
@@ -338,6 +349,7 @@ function createCampaignGmActions(input,definition){
     return {id:action.id,name:action.name.trim(),locationIds:[...action.locationIds],steps:action.steps.map(step=>{
       if(!step||!CAMPAIGN_GM_STEP_KINDS.includes(step.kind)||!['manual','auto'].includes(step.advance)||!Number.isFinite(step.delay)||step.delay<.2||step.delay>30)throw Error('Étape MJ invalide : délai de 0,2 à 30 secondes.')
       const result={kind:step.kind,advance:['text','health','combat','status'].includes(step.kind)?'manual':step.advance,delay:step.delay}
+      if(step.kind==='imageMotion')result.animation=createCampaignImageAnimation(step.animation)
       if(step.kind==='text'){if(typeof step.text!=='string'||!step.text.trim()||step.text.length>5000)throw Error('Écrivez le texte de votre étape (5 000 caractères maximum).');result.text=step.text}
       if(step.kind==='npc'){if(!definition.npcs?.some(npc=>npc.id===step.npcId))throw Error('Un bouton MJ utilise un PNJ introuvable. Modifiez son étape avant de retirer le PNJ.');result.npcId=step.npcId}
       if(step.kind==='sound'){if(!definition.audioTracks?.some(track=>track.id===step.audioId))throw Error('Un bouton MJ utilise un son introuvable. Modifiez son étape avant de retirer ce son.');if(!Number.isInteger(step.volume)||step.volume<0||step.volume>100)throw Error('Volume de son invalide.');result.audioId=step.audioId;result.volume=step.volume}
@@ -457,7 +469,7 @@ function exportCampaignDraft(definition) {
   const content=createCampaignDefinition(definition)
   const actors=[...content.characters,...(content.bestiary || [])]
   const embedded=actors.some(character=>Object.keys(character.appearance || {}).length)
-  const media=content.gmActions?.some(action=>action.steps.some(step=>step.kind==='image'))||content.npcs?.some(npc=>npc.image)||content.locations?.some(place=>place.background)||actors.some(c=>c.abilities?.some(a=>a.visual.image||a.visual.sequence&&Object.keys(CAMPAIGN_SEQUENCE_PHASES).some(key=>a.visual.sequence[key].images.length)))?"references-and-images":embedded?"references-and-portraits":"references"
+  const media=content.gmActions?.some(action=>action.steps.some(step=>step.kind==='image'||step.kind==='imageMotion'))||content.npcs?.some(npc=>npc.image)||content.locations?.some(place=>place.background)||actors.some(c=>c.abilities?.some(a=>a.visual.image||a.visual.animation||a.visual.sequence&&Object.keys(CAMPAIGN_SEQUENCE_PHASES).some(key=>a.visual.sequence[key].images.length)))?"references-and-images":embedded?"references-and-portraits":"references"
   const text=JSON.stringify({format:"rpg-campaign-draft",version:1,media,definition:content},null,2)
   if(text.length>8*1024*1024)throw Error("Brouillon trop volumineux")
   return text

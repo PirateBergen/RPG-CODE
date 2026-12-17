@@ -12,7 +12,7 @@ function createCampaignAbilities(input) {
     const e=a.effect,v=a.visual
     if(!e||!['none','damageReduction','damageBoost','poison','stun'].includes(e.kind)||!Number.isSafeInteger(e.value)||e.value<0||e.value>100||!Number.isSafeInteger(e.turns)||e.turns<0||e.turns>100)throw Error('Effet de capacité invalide')
     if(e.kind!=='none'&&e.turns<1)throw Error('Précisez la durée de l’effet (au moins un tour).')
-    if(!v||!['slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm'].includes(v.preset)||!/^#[a-f0-9]{6}$/i.test(v.color)||![1,2,3].includes(v.intensity))throw Error('Visuel de capacité invalide')
+    if(!v||!['none','slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm'].includes(v.preset)||!/^#[a-f0-9]{6}$/i.test(v.color)||![1,2,3].includes(v.intensity))throw Error('Visuel de capacité invalide')
     if(v.image!==undefined&&(a.kind!=='special'||typeof v.image!=='string'||v.image.length>600000||!/^data:image\/(?:jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]*={0,2}$/.test(v.image)))throw Error('Image de spéciale invalide')
     const extra={}
     if(a.growth!==undefined){
@@ -35,7 +35,7 @@ function createCampaignAbilities(input) {
         return {level:tier.level,powerMin:tier.powerMin,powerMax:tier.powerMax,intensity:tier.intensity}
       }).sort((a,b)=>a.level-b.level)
     }
-    return {id:a.id,kind:a.kind,name:a.name,description:a.description,type:a.type,dice:a.dice,stat:a.stat,target:a.target,powerMin:a.powerMin,powerMax:a.powerMax,cooldown:a.cooldown,uses:a.uses,effect:{kind:e.kind,value:e.value,turns:e.turns},visual:{preset:v.preset,color:v.color,intensity:v.intensity,...(v.image?{image:v.image}:{}),...(v.sequence!==undefined?{sequence:createCampaignAbilitySequence(v.sequence,a.kind)}:{})},...extra}
+    return {id:a.id,kind:a.kind,name:a.name,description:a.description,type:a.type,dice:a.dice,stat:a.stat,target:a.target,powerMin:a.powerMin,powerMax:a.powerMax,cooldown:a.cooldown,uses:a.uses,effect:{kind:e.kind,value:e.value,turns:e.turns},visual:{preset:v.preset,color:v.color,intensity:v.intensity,...(v.image?{image:v.image}:{}),...(v.animation!==undefined?{animation:createCampaignImageAnimation(v.animation)}:{}),...(v.sequence!==undefined?{sequence:createCampaignAbilitySequence(v.sequence,a.kind)}:{})},...extra}
   })
 }
 function resolveCampaignAbilityLevel(ability,level) {

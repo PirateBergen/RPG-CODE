@@ -352,6 +352,7 @@
       "interface/editor/gm-action-fields.js",
       "interface/editor/gm-action-player.js",
       "interface/editor/gm-actions.js",
+      "interface/editor/campaign-play-view.js",
       "interface/editor/gm-workspace.js",
       "interface/editor/audio-library.js",
       "interface/editor/campaign-editor.js"
@@ -361,7 +362,8 @@
       "interface/editor/ability-visuals.css",
       "interface/editor/ability-sequence.css",
       "interface/editor/gm-workspace.css",
-      "interface/editor/gm-actions.css"
+      "interface/editor/gm-actions.css",
+      "interface/editor/campaign-play-view.css"
     ]
   }
 }

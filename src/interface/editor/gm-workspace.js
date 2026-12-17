@@ -1,4 +1,4 @@
-function createDraftGmWorkspace({getDraftId,getDefinition,replaceDefinition,changed,onSave,message,onCreateMap,onEditMap,audioLibrary}) {
+function createDraftGmWorkspace({getDraftId,getDefinition,replaceDefinition,changed,onSave,message,onCreateMap,onEditMap,audioLibrary,onPreviewAbility}) {
   const $=id=>document.getElementById(id),dialog=$('gmWorkspace');let locationId=null,selectedId=null
   const tokens=()=>locationId?draftMapHeroTokens(getDefinition(),locationId):[]
   function status(text,error=false){ $('workspaceStatus').textContent=text; $('workspaceStatus').classList.toggle('workspace-error',error) }
@@ -18,9 +18,10 @@ function createDraftGmWorkspace({getDraftId,getDefinition,replaceDefinition,chan
   $('workspaceNotes').addEventListener('input',()=>{replaceDefinition({...getDefinition(),preparationNotes:$('workspaceNotes').value});changed();status('Notes modifiées. Enregistrez le brouillon pour les conserver.')})
   const npcPanel=createDraftNpcPanel({getDefinition,commit,status,getLocationId:()=>locationId})
   const actionPanel=createDraftGmActionPanel({getDefinition,getDraftId,commit,status,getLocationId:()=>locationId,audioLibrary})
+  const playView=createDraftCampaignPlayView({getDefinition:()=>({...getDefinition(),title:$('title').value.trim() || getDefinition().title,description:$('description').value}),getDraftId,getLocationId:()=>locationId,audioLibrary,getState:()=>actionPanel.getState(),subscribe:listener=>actionPanel.subscribe(listener),playAction:(action,place)=>actionPanel.play(action,place),onPreviewAbility})
   const renderNpcs=()=>npcPanel.render()
   function render(){if(!getDefinition())return;renderMap();renderNpcs();actionPanel.render();$('workspaceNotes').value=getDefinition().preparationNotes || '';}
   function open(key='campaign'){if(!getDefinition())return;render();goTab(key);status('Mode préparation locale. Aucun joueur connecté à cette carte.');if(!dialog.open)dialog.showModal();audioLibrary.setWorkspaceOpen(true);$('workspace-tab-'+key).focus({preventScroll:true})}
   $('openGmWorkspace').addEventListener('click',()=>open())
-  return {render,open,showTab:goTab}
+  return {render,open,showTab:goTab,preview:()=>playView.open()}
 }

@@ -1,6 +1,6 @@
 function draftTokenName(definition,token){const actor=draftStagingActor(definition,token);return token.label || actor?.name || 'Pion'}
-function createDraftStagingBoard({getDefinition,onSelect,onMove,onRemove}) {
-  const board=document.getElementById('prepBoard'),layer=document.getElementById('prepTokenLayer'),image=document.getElementById('prepMapImage');let locationId=null,drag=null
+function createDraftStagingBoard({getDefinition,onSelect,onMove,onRemove,elements={}}) {
+  const board=document.getElementById(elements.board || 'prepBoard'),layer=document.getElementById(elements.layer || 'prepTokenLayer'),image=document.getElementById(elements.image || 'prepMapImage');let locationId=null,drag=null
   function select(id){for(const button of layer.querySelectorAll('button')){const active=button.dataset.tokenId===id;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active))}}
   function render(place,selectedId,displayTokens) {
     locationId=place?.id || null;drag=null;layer.replaceChildren();board.hidden=!place

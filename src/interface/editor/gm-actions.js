@@ -1,3 +1,10 @@
+// Shared artwork from the historical GM bar; editor-only markup, no game mutations.
+function decorateDraftGmButton(button,{label,emoji='',image=''}={}){
+  button.classList.add('draft-gm-art-button');button.replaceChildren();button.title=label
+  if(image){const icon=document.createElement('img');icon.src='images/'+image;icon.alt='';icon.draggable=false;button.append(icon)}
+  if(emoji){const icon=document.createElement('span');icon.className='draft-gm-art-emoji';icon.textContent=emoji+' ';icon.setAttribute('aria-hidden','true');button.append(icon)}
+  const caption=document.createElement('span');caption.className='draft-gm-art-caption';caption.textContent=label;button.append(caption)
+}
 function createDraftGmActionPanel({animationWorkshop,getDefinition,getDraftId,commit,status,getLocationId,audioLibrary}){
   const $=id=>document.getElementById(id),dialog=$('gmActionEditor'),player=createDraftGmActionPlayer({getDefinition,audioLibrary,getLocationId,getTrialState:()=>trial.get(),setTrialState:value=>trial.set(value)}),labels={text:'Texte',npc:'PNJ',image:'Image',sound:'Son',effect:'Effet visuel',clear:'Effacer la scène',health:'Modifier les PV',combat:'Déclencher un combat',status:'Bénédiction / malédiction',imageMotion:'Animation d’image'};let trial;let selected=null,steps=[],generation=0,pending=0
   trial=createDraftGmTrialSession({getDefinition,getDraftId,status})
@@ -8,7 +15,7 @@ function createDraftGmActionPanel({animationWorkshop,getDefinition,getDraftId,co
   function select(parent,label,options,value,onChange){const wrap=document.createElement('label'),el=document.createElement('select');wrap.textContent=label;el.setAttribute('aria-label',label);for(const [key,name]of Object.entries(options)){const option=document.createElement('option');option.value=key;option.textContent=name;el.append(option)}el.value=value;el.addEventListener('change',()=>onChange(el.value));wrap.append(el);parent.append(wrap);return el}
   function button(parent,label,fn,aria=label){const el=document.createElement('button');el.type='button';el.textContent=label;el.setAttribute('aria-label',aria);el.addEventListener('click',attempt(fn));parent.append(el);return el}
   const gameplayFields=createDraftGmGameplayFields({getDefinition,getSteps:()=>steps,input,select,button,renderSteps})
-  function identity(){const name=$('gmActionName').value.trim() || 'Votre bouton',emoji=$('gmActionEmoji').value.trim(),group=$('gmActionGroup').value.trim() || 'Événements';$('gmActionButtonPreview').textContent=(emoji?emoji+' ':'')+name;$('gmActionDestination').textContent='À retrouver dans Aperçu → Menu MJ → Boutons MJ → '+group+'.';}
+  function identity(){const name=$('gmActionName').value.trim() || 'Votre bouton',emoji=$('gmActionEmoji').value.trim(),group=$('gmActionGroup').value.trim() || 'Événements';decorateDraftGmButton($('gmActionButtonPreview'),{label:name,emoji,image:emoji?'':'elementicon.png'});$('gmActionDestination').textContent='À retrouver dans Aperçu → Menu MJ → Boutons MJ → '+group+'.';}
   for(const id of ['gmActionName','gmActionEmoji','gmActionGroup'])$(id).addEventListener('input',identity)
   for(const emoji of ['👻','✨','⚔️','📜','💀','🌫️','🔥','💚'])button($('gmActionEmojiChoices'),emoji,()=>{$('gmActionEmoji').value=emoji;identity()},'Choisir '+emoji)
   $('gmActionGroupFilter').addEventListener('change',render)

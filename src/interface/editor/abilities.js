@@ -26,7 +26,7 @@ function createDraftAbilityPanel({animationWorkshop,getDefinition,replaceDefinit
   for(const [value,label] of Object.entries(DRAFT_ABILITY_VISUALS)){const option=document.createElement('option');option.value=value;option.textContent=label;$('abilityPreset').append(option)}
   function picture(){$('abilityImagePreview').hidden=!image;if(image)$('abilityImagePreview').src=image;else $('abilityImagePreview').removeAttribute('src');$('abilityImageRemove').disabled=!image}
   function motionUi(){$('abilityMotionInfo').textContent=motion?'Image animée · '+(motion.duration/1000)+' s. Choisissez « Aucun effet ajouté » pour afficher uniquement cette image.':'Aucune animation d’image ajoutée.';$('abilityMotionRemove').disabled=!motion}
-  $('abilityMotionOpen').addEventListener('click',()=>animationWorkshop.open({animation:motion,image:image || '',mode:'attack',title:'Animation de l’attaque',onApply:value=>{motion=value;motionUi()}}))
+  $('abilityMotionOpen').addEventListener('click',()=>animationWorkshop.open({animation:motion,image:image || '',mode:'attack',title:'Animation de l’attaque « '+($('abilityName').value.trim() || 'Nouvelle attaque')+' »',onApply:value=>{motion=value;motionUi();$('abilityMotionInfo').textContent+=' Appliquez l’attaque, puis enregistrez le brouillon.'}}))
   $('abilityMotionRemove').addEventListener('click',()=>{motion=null;motionUi()})
   function kind(){$('abilityImagePanel').hidden=$('abilityKind').value!=='special'}
   $('abilityKind').addEventListener('change',kind)

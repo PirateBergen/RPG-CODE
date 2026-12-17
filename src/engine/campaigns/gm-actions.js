@@ -6,9 +6,10 @@ function createCampaignGmActions(input,definition){
   return input.map(action=>{
     if(!action||typeof action.id!=='string'||!/^event-[a-z0-9-]+$/.test(action.id)||ids.has(action.id)||typeof action.name!=='string'||!action.name.trim()||action.name.length>120)throw Error('Donnez un nom au bouton MJ (120 caractères maximum).')
     ids.add(action.id)
+    for(const [key,max]of [['emoji',32],['group',60]])if(action[key]!==undefined&&(typeof action[key]!=='string'||action[key].length>max||/[\u0000-\u001f\u007f]/.test(action[key])))throw Error('Icône ou onglet de rangement invalide.')
     if(!Array.isArray(action.locationIds)||new Set(action.locationIds).size!==action.locationIds.length||action.locationIds.some(id=>!definition.locations?.some(place=>place.id===id)))throw Error('Carte de bouton MJ introuvable ou dupliquée.')
     if(!Array.isArray(action.steps)||action.steps.length<1||action.steps.length>30)throw Error('Ajoutez de 1 à 30 étapes à votre bouton.')
-    return {id:action.id,name:action.name.trim(),locationIds:[...action.locationIds],steps:action.steps.map(step=>{
+    return {id:action.id,name:action.name.trim(),...(action.emoji!==undefined?{emoji:action.emoji.trim()}:{}),...(action.group!==undefined?{group:action.group.trim()}:{}),locationIds:[...action.locationIds],steps:action.steps.map(step=>{
       if(!step||!CAMPAIGN_GM_STEP_KINDS.includes(step.kind)||!['manual','auto'].includes(step.advance)||!Number.isFinite(step.delay)||step.delay<.2||step.delay>30)throw Error('Étape MJ invalide : délai de 0,2 à 30 secondes.')
       const result={kind:step.kind,advance:['text','health','combat','status'].includes(step.kind)?'manual':step.advance,delay:step.delay}
       if(step.kind==='imageMotion')result.animation=createCampaignImageAnimation(step.animation)

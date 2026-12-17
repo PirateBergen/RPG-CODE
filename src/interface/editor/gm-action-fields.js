@@ -25,6 +25,7 @@ function createDraftGmGameplayFields({getDefinition,getSteps,input,select,button
       const hint=document.createElement('p');hint.className='hint';hint.textContent='Modification directe, sans défense ni critique. Les PV restent entre 0 et le maximum. Les soins peuvent relever un personnage à 0 PV.';card.append(hint)
     }
     if(step.kind==='combat'){
+      select(card,'Scène de combat',{'':'Décor actuel de la carte',...Object.fromEntries((getDefinition().combatScenes || []).map(scene=>[scene.id,scene.name+' · '+CAMPAIGN_COMBAT_SCENE_KINDS[scene.kind]]))},step.sceneId || '',value=>{if(value)step.sceneId=value;else delete step.sceneId})
       const list=document.createElement('div');card.append(list)
       function rows(){list.replaceChildren();for(const [index,entry]of step.enemies.entries()){
         const row=document.createElement('fieldset'),legend=document.createElement('legend');row.className='gm-rule-enemy';legend.textContent='Groupe '+(index+1);row.append(legend)

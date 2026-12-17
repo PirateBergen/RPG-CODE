@@ -316,7 +316,7 @@ function createCampaignAudioTracks(input){
   })
 }
 function draftAudioTrackKey(track){return track.source==='custom'?'sha256:'+track.sha256:'asset:'+track.path}
-function removeDraftAudioTrack(definition,id){return createCampaignDefinition({...definition,audioTracks:(definition.audioTracks || []).filter(track=>track.id!==id),...(definition.locations?{locations:definition.locations.map(place=>{if(place.audioId!==id)return place;const {audioId,...rest}=place;return rest})}:{})})}
+function removeDraftAudioTrack(definition,id){return createCampaignDefinition({...definition,audioTracks:(definition.audioTracks || []).filter(track=>track.id!==id),...(definition.combatScenes?{combatScenes:definition.combatScenes.map(scene=>scene.audioId===id?{...scene,audioId:''}:scene)}:{}),...(definition.locations?{locations:definition.locations.map(place=>{if(place.audioId!==id)return place;const {audioId,...rest}=place;return rest})}:{})})}
 const CAMPAIGN_STATUS_MODIFIERS={maxHP:'PV maximum (%)',force:'Force (points)',charme:'Charme (points)',perspi:'Perspicacité (points)',chance:'Chance (points)',defense:'Défense (points)',damageDealt:'Dégâts infligés (%)',damageTaken:'Dégâts reçus (%)'}
 function createCampaignStatusStep(step,definition){
   if(!['apply','remove'].includes(step.operation)||typeof step.effectId!=='string'||!/^effect-[a-z0-9-]+$/.test(step.effectId)||typeof step.label!=='string'||!step.label.trim()||step.label.length>120||!['blessing','curse'].includes(step.category)||!['allHeroes','selected','allEnemies'].includes(step.target)||!Array.isArray(step.characterIds)||new Set(step.characterIds).size!==step.characterIds.length||step.characterIds.some(id=>!definition.characters.some(actor=>actor.id===id))||(step.target==='selected'&&!step.characterIds.length))throw Error('Donnez un nom à l’effet et choisissez ses cibles.')
@@ -336,6 +336,16 @@ function recalculateCampaignStatusActor(input){
 function applyCampaignStatusToActor(input,step){const actor=copyCampaignContent(input);actor.statuses=(actor.statuses || []).filter(effect=>effect.effectId!==step.effectId);if(step.operation==='apply')actor.statuses.push({effectId:step.effectId,label:step.label,category:step.category,modifier:step.modifier,value:step.value,remaining:step.duration==='rounds'?step.rounds:null});return recalculateCampaignStatusActor(actor)}
 function advanceCampaignActionRound(input){const state=copyCampaignContent(input),tick=actor=>recalculateCampaignStatusActor({...actor,statuses:(actor.statuses || []).map(effect=>effect.remaining===null?effect:{...effect,remaining:effect.remaining-1}).filter(effect=>effect.remaining===null||effect.remaining>0)});state.characters=Object.fromEntries(Object.entries(state.characters).map(([id,actor])=>[id,tick(actor)]));if(state.combat?.active)state.combat.enemies=state.combat.enemies.map(tick);state.round=(state.round || 0)+1;return state}
 function resolveCampaignActionDamage(source,target,base){if(!Number.isFinite(base)||base<0)throw Error('Dégâts de base invalides.');return Math.round(base*(1+(source?.damageDealtPct || 0)/100)*(1+(target?.damageTakenPct || 0)/100)*100)/100}
+const CAMPAIGN_COMBAT_SCENE_KINDS={normal:'Combat classique',boss:'Boss',worldBoss:'World boss'}
+function createCampaignCombatScenes(input,definition){
+  if(!Array.isArray(input)||input.length>100)throw Error('100 scènes de combat maximum.')
+  const ids=new Set();return input.map(scene=>{
+    if(!scene||typeof scene.id!=='string'||!/^scene-[a-z0-9-]+$/.test(scene.id)||ids.has(scene.id)||typeof scene.name!=='string'||!scene.name.trim()||scene.name.length>120||!Object.hasOwn(CAMPAIGN_COMBAT_SCENE_KINDS,scene.kind)||typeof scene.introduction!=='string'||scene.introduction.length>5000||typeof scene.audioId!=='string'||scene.audioId&&!definition.audioTracks?.some(track=>track.id===scene.audioId))throw Error('Donnez un nom et une catégorie à la scène, puis choisissez un son existant.')
+    ids.add(scene.id);const result={id:scene.id,name:scene.name.trim(),kind:scene.kind,audioId:scene.audioId,introduction:scene.introduction}
+    for(const key of ['background','portrait'])if(scene[key]!==undefined){if(typeof scene[key]!=='string'||scene[key].length>600000||!/^data:image\/(?:jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]*={0,2}$/.test(scene[key]))throw Error('Image de scène invalide ou trop volumineuse.');result[key]=scene[key]}
+    return result
+  })
+}
 const CAMPAIGN_GM_STEP_KINDS=['text','npc','image','sound','effect','clear','health','combat','status','imageMotion']
 const CAMPAIGN_GM_EFFECTS=['none','slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm','beam','wave','explosion','mark']
 function createCampaignGmActions(input,definition){
@@ -362,6 +372,7 @@ function createCampaignGmActions(input,definition){
         Object.assign(result,{operation:step.operation,unit:step.unit,amount:step.amount,target:step.target,characterIds:step.target==='selected'?[...step.characterIds]:[]})
       }
       if(step.kind==='combat'){
+        if(step.sceneId!==undefined){if(!definition.combatScenes?.some(scene=>scene.id===step.sceneId))throw Error('Scène de combat introuvable. Modifiez la rencontre avant de retirer cette scène.');result.sceneId=step.sceneId}
         if(!Array.isArray(step.enemies)||!step.enemies.length||step.enemies.length>20)throw Error('Ajoutez au moins un ennemi à la rencontre (20 maximum).')
         let total=0;result.enemies=step.enemies.map(entry=>{const enemy=definition.bestiary?.find(item=>item.id===entry.enemyId);if(!enemy)throw Error('Un bouton utilise un ennemi introuvable. Modifiez sa rencontre avant de retirer cet ennemi.');resolveDraftEnemy(enemy,entry.variant,entry.level);if(!Number.isSafeInteger(entry.count)||entry.count<1||entry.count>20)throw Error('Nombre d’ennemis invalide (1 à 20).');total+=entry.count;return {enemyId:entry.enemyId,variant:entry.variant,level:entry.level,count:entry.count}});if(total>20)throw Error('20 ennemis maximum par rencontre.')
       }
@@ -384,7 +395,7 @@ function applyCampaignGameplayStep(definition,input,step,eventId){
     const participants=definition.characters.filter(actor=>state.characters[actor.id].hp>0).map(actor=>actor.id)
     if(!participants.some(id=>definition.characters.find(actor=>actor.id===id).kind==='hero'))throw Error('Aucun héros ne peut commencer ce combat : leurs PV sont à zéro.')
     const enemies=[];for(const entry of checked.enemies){const base=definition.bestiary.find(enemy=>enemy.id===entry.enemyId),resolved=resolveDraftEnemy(base,entry.variant,entry.level);for(let i=0;i<entry.count;i++)enemies.push({id:eventId+'-enemy-'+enemies.length,enemyId:base.id,name:base.name,variant:entry.variant,level:entry.level,hp:resolved.stats.hp,maxHP:resolved.stats.hp,baseMaxHP:resolved.stats.hp,baseStats:resolved.stats,statuses:[],stats:resolved.stats,abilities:resolved.abilities})}
-    state.combat={active:true,participants,enemies};changes.push({kind:'combat',count:enemies.length})
+    state.combat={active:true,participants,enemies,...(checked.sceneId?{sceneId:checked.sceneId}:{})};changes.push({kind:'combat',count:enemies.length})
   }else{
     let targets;if(checked.target==='allEnemies'){if(!state.combat?.active||!state.combat.enemies.length)throw Error('Aucun ennemi en combat à cibler.');targets=state.combat.enemies.map(enemy=>({actor:enemy,id:enemy.id,name:enemy.name}))}
     else targets=definition.characters.filter(actor=>checked.target==='allHeroes'?actor.kind==='hero':checked.characterIds.includes(actor.id)).map(actor=>({actor:state.characters[actor.id],id:actor.id,name:actor.name}))
@@ -542,6 +553,7 @@ function createCampaignDefinition(input) {
   const catalogs={...(input.bestiary!==undefined?{bestiary:createCampaignBestiary(input.bestiary)}:{}),...(input.world!==undefined?{world:createCampaignWorld(input.world)}:{}), ...(input.enemies!==undefined?{enemies:createCampaignEnemies(input.enemies)}:{})}
   const definition={schemaVersion:1, id:input.id, title:input.title, ...(input.description !== undefined ? {description:input.description} : {}), ...catalogs, ...content, ...locations, characters:Object.freeze(characters.map(character => Object.freeze(character)))}
   if(input.npcs!==undefined)definition.npcs=createCampaignNpcs(input.npcs,definition.locations)
+  if(input.combatScenes!==undefined)definition.combatScenes=createCampaignCombatScenes(input.combatScenes,definition)
   if(input.gmActions!==undefined)definition.gmActions=createCampaignGmActions(input.gmActions,definition)
   if(input.staging!==undefined)definition.staging=createCampaignStaging(input.staging,definition)
   if(input.preparationNotes!==undefined){if(typeof input.preparationNotes!=='string'||input.preparationNotes.length>20000)throw Error('Notes de préparation trop longues (20 000 caractères maximum)');definition.preparationNotes=input.preparationNotes}
@@ -552,7 +564,7 @@ function exportCampaignDraft(definition) {
   const content=createCampaignDefinition(definition)
   const actors=[...content.characters,...(content.bestiary || [])]
   const embedded=actors.some(character=>Object.keys(character.appearance || {}).length)
-  const media=content.gmActions?.some(action=>action.steps.some(step=>step.kind==='image'||step.kind==='imageMotion'))||content.npcs?.some(npc=>npc.image)||content.locations?.some(place=>place.background)||actors.some(c=>c.abilities?.some(a=>a.visual.image||a.visual.animation||a.visual.sequence&&Object.keys(CAMPAIGN_SEQUENCE_PHASES).some(key=>a.visual.sequence[key].images.length)))?"references-and-images":embedded?"references-and-portraits":"references"
+  const media=content.combatScenes?.some(scene=>scene.background||scene.portrait)||content.gmActions?.some(action=>action.steps.some(step=>step.kind==='image'||step.kind==='imageMotion'))||content.npcs?.some(npc=>npc.image)||content.locations?.some(place=>place.background)||actors.some(c=>c.abilities?.some(a=>a.visual.image||a.visual.animation||a.visual.sequence&&Object.keys(CAMPAIGN_SEQUENCE_PHASES).some(key=>a.visual.sequence[key].images.length)))?"references-and-images":embedded?"references-and-portraits":"references"
   const text=JSON.stringify({format:"rpg-campaign-draft",version:1,media,definition:content},null,2)
   if(text.length>8*1024*1024)throw Error("Brouillon trop volumineux")
   return text

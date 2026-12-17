@@ -1,0 +1,11 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),context=vm.createContext({window:{},assert});for(const file of ['config.js','src/interface/editor/characters.js','src/interface/editor/enemy-templates.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
+vm.runInContext(`
+const original=JSON.stringify(ACTIVE_CAMPAIGN),base={schemaVersion:1,id:'scene-test',title:'Test',characters:[createDraftHero('hero')],bestiary:[createDraftEnemyTemplate('goblin','enemy-test')],audioTracks:[{id:'sound-test',name:'Musique',source:'builtin',path:'audio/foret.mp3'}]},scene={id:'scene-boss',name:'Trône',kind:'boss',audioId:'sound-test',introduction:'Le roi apparaît.',background:'data:image/jpeg;base64,/9j/AA==',portrait:'data:image/png;base64,iVBORw0KGgo='}
+const definition=createCampaignDefinition({...base,combatScenes:[scene]}),packet=exportCampaignDraft(definition),restored=importCampaignDraft(packet)
+assert.equal(JSON.parse(packet).media,'references-and-images');assert.equal(JSON.stringify(restored.combatScenes),JSON.stringify(definition.combatScenes));assert.equal(ACTIVE_CAMPAIGN.combatScenes,undefined)
+for(const patch of [{kind:'unknown'},{id:'bad'},{name:''},{audioId:'sound-missing'},{background:'https://bad/image.png'},{portrait:'data:image/svg+xml;utf8,<svg/>'},{introduction:'x'.repeat(5001)}])assert.throws(()=>createCampaignDefinition({...base,combatScenes:[{...scene,...patch}]}))
+assert.throws(()=>createCampaignDefinition({...base,combatScenes:[scene,scene]}));assert.equal(removeDraftAudioTrack(definition,'sound-test').combatScenes[0].audioId,'')
+const step={kind:'combat',advance:'manual',delay:2,sceneId:scene.id,enemies:[{enemyId:'enemy-test',variant:'medium',level:1,count:1}]},withButton=createCampaignDefinition({...definition,gmActions:[{id:'event-test',name:'Combat',locationIds:[],steps:[step]}]})
+assert.throws(()=>createCampaignDefinition({...withButton,combatScenes:[]}),/Scène de combat introuvable/)
+const state=applyCampaignGameplayStep(withButton,createCampaignActionSession(withButton),step,'test-run').state;assert.equal(state.combat.sceneId,scene.id);assert.equal(state.combat.enemies[0].hp,32);assert.equal(JSON.stringify(ACTIVE_CAMPAIGN),original)
+`,context);console.log('OK scènes de combat : validation, images, musique, export/import, références, retrait et isolation');

@@ -24,6 +24,7 @@ function createCampaignGmActions(input,definition){
         Object.assign(result,{operation:step.operation,unit:step.unit,amount:step.amount,target:step.target,characterIds:step.target==='selected'?[...step.characterIds]:[]})
       }
       if(step.kind==='combat'){
+        if(step.sceneId!==undefined){if(!definition.combatScenes?.some(scene=>scene.id===step.sceneId))throw Error('Scène de combat introuvable. Modifiez la rencontre avant de retirer cette scène.');result.sceneId=step.sceneId}
         if(!Array.isArray(step.enemies)||!step.enemies.length||step.enemies.length>20)throw Error('Ajoutez au moins un ennemi à la rencontre (20 maximum).')
         let total=0;result.enemies=step.enemies.map(entry=>{const enemy=definition.bestiary?.find(item=>item.id===entry.enemyId);if(!enemy)throw Error('Un bouton utilise un ennemi introuvable. Modifiez sa rencontre avant de retirer cet ennemi.');resolveDraftEnemy(enemy,entry.variant,entry.level);if(!Number.isSafeInteger(entry.count)||entry.count<1||entry.count>20)throw Error('Nombre d’ennemis invalide (1 à 20).');total+=entry.count;return {enemyId:entry.enemyId,variant:entry.variant,level:entry.level,count:entry.count}});if(total>20)throw Error('20 ennemis maximum par rencontre.')
       }

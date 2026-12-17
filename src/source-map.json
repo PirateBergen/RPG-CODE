@@ -15,6 +15,7 @@
       "engine/campaigns/map-groups.js",
       "engine/campaigns/audio-library.js",
       "engine/campaigns/named-statuses.js",
+      "engine/campaigns/combat-scenes.js",
       "engine/campaigns/gm-actions.js",
       "engine/campaigns/gm-action-rules.js",
       "engine/campaigns/trial-combat.js",
@@ -358,6 +359,7 @@
       "interface/editor/gm-actions.js",
       "interface/editor/trial-combat-panel.js",
       "interface/editor/campaign-play-view.js",
+      "interface/editor/combat-scenes.js",
       "interface/editor/gm-workspace.js",
       "interface/editor/audio-library.js",
       "interface/editor/campaign-editor.js"

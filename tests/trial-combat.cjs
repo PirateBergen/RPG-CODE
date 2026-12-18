@@ -20,5 +20,5 @@ g=make();g.state=applyCampaignGameplayStep(g.def,g.state,{kind:'status',operatio
 g=make();g.state.combat.play.heroLevel=5;turn(g,'growth');assert.equal(g.state.combat.enemies[0].hp,880)
 g=make([ability('stats',{stat:'force',dice:12})]);g.def.characters[0].stats.chance=20;g.def.characters[0].stats.force=20;turn(g,'stats',null,.85);assert.equal(g.state.combat.enemies[0].hp,844)
 g=make();g.state.combat.enemies[0].hp=0;g.state=refreshCampaignTrialCombat(g.def,g.state);assert.equal(g.state.combat.play.outcome,'victory')
-assert.equal(JSON.stringify(ACTIVE_CAMPAIGN),historical)
+g=make([ability('special',{kind:'special'})]);delete g.state.combat.play;g.state=startCampaignTrialCombat(g.def,g.state,{rules:{initiative:'dice',criticalMultiplier:2,specialOnce:true}},()=>.5);assert.equal(g.state.combat.play.rolls.hero.natural,7);assert(g.state.combat.play.rolls.hero.bonus>g.state.combat.play.rolls[g.state.combat.enemies[0].id].bonus);turn(g,'special',null,.99);assert.equal(g.state.combat.enemies[0].hp,800);turn(g,null);assert.throws(()=>turn(g,'special'),/épuisées/);assert.equal(JSON.stringify(ACTIVE_CAMPAIGN),historical)
 `,context);console.log('OK combat local : tours, cibles, jets, stats, dégâts, soins, protections, effets, délais, limites, progression et isolation');

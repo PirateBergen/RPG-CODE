@@ -359,6 +359,7 @@
       "interface/editor/gm-actions.js",
       "interface/editor/trial-combat-panel.js",
       "interface/editor/campaign-play-view.js",
+      "interface/editor/battle-presentation.js",
       "interface/editor/combat-scenes.js",
       "interface/editor/gm-workspace.js",
       "interface/editor/audio-library.js",

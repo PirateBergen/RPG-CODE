@@ -18,14 +18,18 @@ function refreshCampaignTrialCombat(definition,input){
   }
   return state
 }
-function startCampaignTrialCombat(definition,input,{heroLevel=1}={}){
+function startCampaignTrialCombat(definition,input,{heroLevel=1,rules=null}={},random=Math.random){
   if(!input.combat?.active)throw Error('Déclenchez d’abord une rencontre dans le menu Mobs ou avec un bouton MJ.')
   if(input.combat.play)throw Error('Les tours de ce combat sont déjà lancés.')
   if(!Number.isSafeInteger(heroLevel)||heroLevel<1||heroLevel>1000)throw Error('Niveau des héros : de 1 à 1 000.')
   const state=copyCampaignContent(reconcileCampaignActionSession(definition,input));state.round=1
-  const order=campaignTrialFighters(definition,state).filter(f=>f.actor.hp>0).sort((a,b)=>(b.actor.stats?.perspi || 0)-(a.actor.stats?.perspi || 0)).map(f=>f.id)
-  state.combat.play={heroLevel,order,index:0,turn:0,usage:{},log:[],outcome:null}
-  campaignTrialLog(state,'Combat jouable lancé. Ordre : perspicacité décroissante. Niveau des héros '+heroLevel+' (progression des attaques ; statistiques de la fiche conservées).')
+  const checked=rules?createCampaignCombatScenes([{id:'scene-rules',name:'Règles',kind:'normal',audioId:'',introduction:'',rules}],definition)[0].rules:null
+  const rolls={},fighters=campaignTrialFighters(definition,state).filter(f=>f.actor.hp>0).map(f=>({...f,level:f.side==='heroes'?heroLevel:f.level}))
+  if(checked?.initiative==='dice')for(const f of fighters){const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw Error('Jet d’initiative invalide.');const ratio=key=>Math.max(0,f.actor.stats?.[key] || 0)/(Math.max(0,f.actor.stats?.[key] || 0)+10+Math.min(99,f.level)),bonus=Math.min(4,Math.floor(4*ratio('perspi'))+Math.min(2,Math.floor(3*ratio('chance')))),natural=1+Math.floor(sample*12);rolls[f.id]={natural,bonus,total:natural+bonus}}
+  const order=fighters.sort((a,b)=>checked?.initiative==='dice'?rolls[b.id].total-rolls[a.id].total:(b.actor.stats?.perspi || 0)-(a.actor.stats?.perspi || 0)).map(f=>f.id)
+  state.combat.play={heroLevel,order,index:0,turn:0,usage:{},log:[],outcome:null,...(checked?{rules:checked,rolls}:{})}
+  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+' (progression des attaques ; statistiques de la fiche conservées).')
+  for(const fighter of fighters)if(rolls[fighter.id]){const r=rolls[fighter.id];campaignTrialLog(state,fighter.name+' · initiative D12 : '+r.natural+' + '+r.bonus+' = '+r.total)}
   return refreshCampaignTrialCombat(definition,state)
 }
 function campaignTrialCurrent(definition,state){if(!state.combat?.active||!state.combat.play)return null;return campaignTrialFighters(definition,state).find(f=>f.id===state.combat.play.order[state.combat.play.index]) || null}
@@ -35,7 +39,7 @@ function campaignTrialTargets(definition,state,source,ability){
 }
 function campaignTrialUnavailable(state,source,ability){
   const usage=state.combat.play.usage[source.id]?.[ability.id]
-  if(ability.uses&&usage?.used>=ability.uses)return 'Utilisations épuisées'
+  if((ability.uses&&usage?.used>=ability.uses)||(ability.kind==='special'&&state.combat.play.rules?.specialOnce&&usage?.used>=1))return 'Utilisations épuisées'
   if(usage?.ready>state.round)return 'Disponible au round '+usage.ready
   if(source.actor.combatEffects?.some(effect=>effect.kind==='stun'))return 'Étourdi : passez le tour'
   return ''
@@ -57,9 +61,9 @@ function performCampaignTrialTurn(definition,input,command,random=Math.random){
     const ability=resolveCampaignAbilityLevel(original,source.level),unavailable=campaignTrialUnavailable(state,source,ability);if(unavailable)throw Error(unavailable)
     const candidates=campaignTrialTargets(definition,state,source,ability),multiple=['allAllies','allEnemies'].includes(ability.target),targets=multiple?candidates:candidates.filter(f=>f.id===(ability.target==='self'?source.id:command.targetId));if(!targets.length)throw Error('Choisissez une cible vivante autorisée par cette attaque.')
     const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw Error('Jet aléatoire invalide.')
-    const roll=1+Math.floor(sample*ability.dice),bonus=ability.stat==='none'?0:Math.floor((actor.stats?.[ability.stat] || 0)/5),criticalRange=Math.min(Math.floor(ability.dice/4),1+Math.floor((actor.stats?.chance || 0)/20)),failed=roll===1,critical=!failed&&roll>ability.dice-criticalRange,power=Math.round((ability.powerMin+(ability.powerMax-ability.powerMin)*(roll-1)/(ability.dice-1)+bonus)*(critical?1.5:1)*100)/100
+    const roll=1+Math.floor(sample*ability.dice),bonus=ability.stat==='none'?0:Math.floor((actor.stats?.[ability.stat] || 0)/5),criticalRange=Math.min(Math.floor(ability.dice/4),1+Math.floor((actor.stats?.chance || 0)/20)),failed=roll===1,critical=!failed&&roll>ability.dice-criticalRange,power=Math.round((ability.powerMin+(ability.powerMax-ability.powerMin)*(roll-1)/(ability.dice-1)+bonus)*(critical?(play.rules?.criticalMultiplier || 1.5):1)*100)/100
     play.usage[source.id] ||= {};const previous=play.usage[source.id][ability.id];play.usage[source.id][ability.id]={used:(previous?.used || 0)+1,ready:state.round+ability.cooldown+1}
-    campaignTrialLog(state,source.name+' lance '+ability.name+' · D'+ability.dice+' : '+roll+' · bonus '+ability.stat+' : +'+bonus+' · puissance '+power+(failed?' · échec critique : aucun effet.':critical?' · critique : puissance ×1,5.':'.'))
+    campaignTrialLog(state,source.name+' lance '+ability.name+' · D'+ability.dice+' : '+roll+' · bonus '+ability.stat+' : +'+bonus+' · puissance '+power+(failed?' · échec critique : aucun effet.':critical?' · critique : puissance ×'+(play.rules?.criticalMultiplier || 1.5)+'.':'.'))
     for(const target of failed?[]:targets){const recipient=target.actor,prefix=target.name+' : '
       if(ability.type==='damage'){
         const defense=Math.max(0,recipient.stats?.defense || 0),mitigation=Math.min(.6,defense/(100+defense)),hit=campaignTrialHit(actor,recipient,power*(1-mitigation))

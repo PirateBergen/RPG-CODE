@@ -339,6 +339,7 @@
       "platform/storage/draft-store.js",
       "platform/storage/draft-audio.js",
       "presentation/audio/draft-map-audio.js",
+      "presentation/draft-map-transition.js",
       "interface/editor/character-profile.js",
       "presentation/image-motion.js",
       "interface/editor/animation-workshop.js",
@@ -380,7 +381,8 @@
       "interface/editor/animation-workshop.css",
       "interface/editor/first-campaign-guide.css",
       "interface/editor/context-help.css",
-      "interface/editor/combat-play-skin.css"
+      "interface/editor/combat-play-skin.css",
+      "presentation/styles/draft-map-transition.css"
     ]
   }
 }

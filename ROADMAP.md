@@ -1,5 +1,10 @@
 # Suite de la campagne
 
+## Priorité du créateur de campagne
+
+Les tutoriels sont mis en pause à la demande de l’utilisatrice. Priorité à la fidélité visuelle des combats à la Prophétie des Mouches : cadres PNG, panneaux, historiques des dés et des attaques. Reprendre l’accompagnement des débutants ensuite si nécessaire. La campagne et sa partie en cours restent isolées.
+
+
 ## Retours de première session — 15 novembre 2026
 
 Version 20261115.2 : bouton Action rendu accessible en haut à gauche, libellé intégré et zone tactile de 136 × 52 px ; panneau repositionné et testé avec les autres commandes visibles sur quatre tailles. Audit des statistiques dans BILAN-STATS-COMBAT-2026-11-15.md : absence de protection automatique par Défense, Charme non utilisé par le test d'hypnose et Chance sans influence générale sur les jets de combat. Rééquilibrage proposé mais non appliqué ; besoin du journal exporté pour analyser la session réellement jouée.

@@ -3,7 +3,7 @@ function campaignTrialFighters(definition,state){
   const combat=state.combat;if(!combat)return []
   return [...definition.characters.filter(actor=>combat.participants.includes(actor.id)).map(actor=>({id:actor.id,name:actor.name,side:'heroes',level:combat.play?.heroLevel || 1,actor:state.characters[actor.id],abilities:actor.abilities || [],refId:actor.id})),...combat.enemies.map(actor=>({id:actor.id,name:actor.name,side:'enemies',level:actor.level,actor,abilities:actor.abilities || [],refId:actor.enemyId}))]
 }
-function campaignTrialLog(state,text){const play=state.combat.play;play.log=[...play.log,{turn:play.turn,round:state.round,text}].slice(-100)}
+function campaignTrialLog(state,text,detail={}){const play=state.combat.play;play.log=[...play.log,{turn:play.turn,round:state.round,text,...detail}].slice(-100)}
 function campaignTrialOutcome(definition,state){
   const fighters=campaignTrialFighters(definition,state),heroes=fighters.some(f=>f.side==='heroes'&&f.actor.hp>0),enemies=fighters.some(f=>f.side==='enemies'&&f.actor.hp>0)
   if(heroes&&enemies)return false
@@ -28,8 +28,8 @@ function startCampaignTrialCombat(definition,input,{heroLevel=1,rules=null}={},r
   if(checked?.initiative==='dice')for(const f of fighters){const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw Error('Jet d’initiative invalide.');const ratio=key=>Math.max(0,f.actor.stats?.[key] || 0)/(Math.max(0,f.actor.stats?.[key] || 0)+10+Math.min(99,f.level)),bonus=Math.min(4,Math.floor(4*ratio('perspi'))+Math.min(2,Math.floor(3*ratio('chance')))),natural=1+Math.floor(sample*12);rolls[f.id]={natural,bonus,total:natural+bonus}}
   const order=fighters.sort((a,b)=>checked?.initiative==='dice'?rolls[b.id].total-rolls[a.id].total:(b.actor.stats?.perspi || 0)-(a.actor.stats?.perspi || 0)).map(f=>f.id)
   state.combat.play={heroLevel,order,index:0,turn:0,usage:{},log:[],outcome:null,...(checked?{rules:checked,rolls}:{})}
-  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+' (progression des attaques ; statistiques de la fiche conservées).')
-  for(const fighter of fighters)if(rolls[fighter.id]){const r=rolls[fighter.id];campaignTrialLog(state,fighter.name+' · initiative D12 : '+r.natural+' + '+r.bonus+' = '+r.total)}
+  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+' (progression des attaques ; statistiques de la fiche conservées).',{kind:'setup'})
+  for(const fighter of fighters)if(rolls[fighter.id]){const r=rolls[fighter.id];campaignTrialLog(state,fighter.name+' · initiative D12 : '+r.natural+' + '+r.bonus+' = '+r.total,{roll:{kind:'initiative',actorId:fighter.id,name:fighter.name,side:fighter.side,dice:12,natural:r.natural,bonus:r.bonus,total:r.total}})}
   return refreshCampaignTrialCombat(definition,state)
 }
 function campaignTrialCurrent(definition,state){if(!state.combat?.active||!state.combat.play)return null;return campaignTrialFighters(definition,state).find(f=>f.id===state.combat.play.order[state.combat.play.index]) || null}
@@ -63,7 +63,7 @@ function performCampaignTrialTurn(definition,input,command,random=Math.random){
     const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw Error('Jet aléatoire invalide.')
     const roll=1+Math.floor(sample*ability.dice),bonus=ability.stat==='none'?0:Math.floor((actor.stats?.[ability.stat] || 0)/5),criticalRange=Math.min(Math.floor(ability.dice/4),1+Math.floor((actor.stats?.chance || 0)/20)),failed=roll===1,critical=!failed&&roll>ability.dice-criticalRange,power=Math.round((ability.powerMin+(ability.powerMax-ability.powerMin)*(roll-1)/(ability.dice-1)+bonus)*(critical?(play.rules?.criticalMultiplier || 1.5):1)*100)/100
     play.usage[source.id] ||= {};const previous=play.usage[source.id][ability.id];play.usage[source.id][ability.id]={used:(previous?.used || 0)+1,ready:state.round+ability.cooldown+1}
-    campaignTrialLog(state,source.name+' lance '+ability.name+' · D'+ability.dice+' : '+roll+' · bonus '+ability.stat+' : +'+bonus+' · puissance '+power+(failed?' · échec critique : aucun effet.':critical?' · critique : puissance ×'+(play.rules?.criticalMultiplier || 1.5)+'.':'.'))
+    campaignTrialLog(state,source.name+' lance '+ability.name+' · D'+ability.dice+' : '+roll+' · bonus '+ability.stat+' : +'+bonus+' · puissance '+power+(failed?' · échec critique : aucun effet.':critical?' · critique : puissance ×'+(play.rules?.criticalMultiplier || 1.5)+'.':'.'),{roll:{kind:'attack',actorId:source.id,name:source.name,side:source.side,ability:ability.name,type:ability.type,dice:ability.dice,natural:roll,bonus,stat:ability.stat,critical,failed,power,multiplier:play.rules?.criticalMultiplier || 1.5}})
     for(const target of failed?[]:targets){const recipient=target.actor,prefix=target.name+' : '
       if(ability.type==='damage'){
         const defense=Math.max(0,recipient.stats?.defense || 0),mitigation=Math.min(.6,defense/(100+defense)),hit=campaignTrialHit(actor,recipient,power*(1-mitigation))

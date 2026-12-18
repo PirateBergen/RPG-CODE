@@ -360,6 +360,7 @@
       "interface/editor/gm-action-player.js",
       "interface/editor/gm-actions.js",
       "interface/editor/trial-combat-panel.js",
+      "interface/editor/combat-history.js",
       "interface/editor/campaign-play-view.js",
       "interface/editor/battle-presentation.js",
       "interface/editor/combat-scenes.js",
@@ -378,7 +379,8 @@
       "interface/editor/campaign-play-view.css",
       "interface/editor/animation-workshop.css",
       "interface/editor/first-campaign-guide.css",
-      "interface/editor/context-help.css"
+      "interface/editor/context-help.css",
+      "interface/editor/combat-play-skin.css"
     ]
   }
 }

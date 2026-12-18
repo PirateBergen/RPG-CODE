@@ -54,7 +54,7 @@ function campaignTrialHit(source,target,amount){
 function performCampaignTrialTurn(definition,input,command,random=Math.random){
   const state=refreshCampaignTrialCombat(definition,reconcileCampaignActionSession(definition,input)),play=state.combat?.play,source=campaignTrialCurrent(definition,state)
   if(!source||!play||command.turn!==play.turn||command.actorId!==source.id)throw Error('Ce tour a changé. Choisissez une action pour le participant actuel.')
-  const actor=source.actor;let event=null
+  const actor=source.actor,impacts=[];let event=null
   if(command.skip){campaignTrialLog(state,source.name+(actor.combatEffects?.some(e=>e.kind==='stun')?' est étourdi et passe son tour.':' passe son tour.'))}
   else{
     const original=source.abilities.find(a=>a.id===command.abilityId);if(!original)throw Error('Attaque introuvable pour ce participant.')
@@ -67,9 +67,9 @@ function performCampaignTrialTurn(definition,input,command,random=Math.random){
     for(const target of failed?[]:targets){const recipient=target.actor,prefix=target.name+' : '
       if(ability.type==='damage'){
         const defense=Math.max(0,recipient.stats?.defense || 0),mitigation=Math.min(.6,defense/(100+defense)),hit=campaignTrialHit(actor,recipient,power*(1-mitigation))
-        campaignTrialLog(state,prefix+power+' bruts · défense −'+Math.round(mitigation*100)+' % · bonus infligés '+(actor.damageDealtPct || 0)+' % / reçus '+(recipient.damageTakenPct || 0)+' % · bonus de combat +'+hit.boost+' % / protection −'+hit.reduction+' % · bouclier absorbe '+hit.absorbed+' · '+hit.damage+' dégâts · PV '+hit.before+' → '+hit.after+'.')
-      }else if(ability.type==='heal'){const before=recipient.hp;recipient.hp=Math.round(Math.min(recipient.maxHP,before+power)*100)/100;campaignTrialLog(state,prefix+'soin '+Math.round((recipient.hp-before)*100)/100+' · PV '+before+' → '+recipient.hp+'.')}
-      const add=(kind,value,turns)=>{recipient.combatEffects ||= [];const key=source.id+':'+ability.id+':'+kind;recipient.combatEffects=recipient.combatEffects.filter(e=>e.key!==key);recipient.combatEffects.push({key,kind,value,remaining:turns,appliedTurn:play.turn,label:ability.name});campaignTrialLog(state,prefix+({shield:'Bouclier',poison:'Poison',stun:'Étourdissement',damageBoost:'Dégâts augmentés',damageReduction:'Dégâts réduits'}[kind])+' '+value+(kind==='poison'?' % des PV max':kind==='damageReduction'||kind==='damageBoost'?' %':'')+' · '+turns+' tour(s) de cette cible.')}
+        impacts.push({targetId:target.id,kind:'damage',amount:hit.damage,absorbed:hit.absorbed});campaignTrialLog(state,prefix+power+' bruts · défense −'+Math.round(mitigation*100)+' % · bonus infligés '+(actor.damageDealtPct || 0)+' % / reçus '+(recipient.damageTakenPct || 0)+' % · bonus de combat +'+hit.boost+' % / protection −'+hit.reduction+' % · bouclier absorbe '+hit.absorbed+' · '+hit.damage+' dégâts · PV '+hit.before+' → '+hit.after+'.')
+      }else if(ability.type==='heal'){const before=recipient.hp;recipient.hp=Math.round(Math.min(recipient.maxHP,before+power)*100)/100;impacts.push({targetId:target.id,kind:'heal',amount:Math.round((recipient.hp-before)*100)/100});campaignTrialLog(state,prefix+'soin '+Math.round((recipient.hp-before)*100)/100+' · PV '+before+' → '+recipient.hp+'.')}
+      const add=(kind,value,turns)=>{if(kind==='shield')impacts.push({targetId:target.id,kind:'shield',amount:value});recipient.combatEffects ||= [];const key=source.id+':'+ability.id+':'+kind;recipient.combatEffects=recipient.combatEffects.filter(e=>e.key!==key);recipient.combatEffects.push({key,kind,value,remaining:turns,appliedTurn:play.turn,label:ability.name});campaignTrialLog(state,prefix+({shield:'Bouclier',poison:'Poison',stun:'Étourdissement',damageBoost:'Dégâts augmentés',damageReduction:'Dégâts réduits'}[kind])+' '+value+(kind==='poison'?' % des PV max':kind==='damageReduction'||kind==='damageBoost'?' %':'')+' · '+turns+' tour(s) de cette cible.')}
       if(ability.type==='protection'&&power>0)add('shield',power,Math.max(1,ability.effect.turns))
       if(ability.effect.kind!=='none'&&recipient.hp>0)add(ability.effect.kind,ability.effect.value,ability.effect.turns)
     }
@@ -77,10 +77,10 @@ function performCampaignTrialTurn(definition,input,command,random=Math.random){
   }
   // Durations belong to the affected actor's turns, not to each global action.
   for(const effect of [...(actor.combatEffects || [])])if(effect.appliedTurn<play.turn){
-    if(effect.kind==='poison'&&actor.hp>0){const hit=campaignTrialHit(null,actor,actor.maxHP*effect.value/100);campaignTrialLog(state,source.name+' : poison · '+hit.damage+' dégâts · bouclier '+hit.absorbed+' · PV '+hit.before+' → '+hit.after+'.')}
+    if(effect.kind==='poison'&&actor.hp>0){const hit=campaignTrialHit(null,actor,actor.maxHP*effect.value/100);impacts.push({targetId:source.id,kind:'damage',amount:hit.damage,absorbed:hit.absorbed,poison:true});campaignTrialLog(state,source.name+' : poison · '+hit.damage+' dégâts · bouclier '+hit.absorbed+' · PV '+hit.before+' → '+hit.after+'.')}
     effect.remaining--
   }
   actor.combatEffects=(actor.combatEffects || []).filter(effect=>effect.remaining>0&&(effect.kind!=='shield'||effect.value>0))
-  play.turn++;if(!campaignTrialOutcome(definition,state)){play.index++;if(play.index>=play.order.length){const advanced=advanceCampaignActionRound(state);advanced.combat.play.index=0;return {state:refreshCampaignTrialCombat(definition,advanced),event}}}
-  return {state:refreshCampaignTrialCombat(definition,state),event}
+  play.turn++;if(!campaignTrialOutcome(definition,state)){play.index++;if(play.index>=play.order.length){const advanced=advanceCampaignActionRound(state);advanced.combat.play.index=0;return {state:refreshCampaignTrialCombat(definition,advanced),event,impacts}}}
+  return {state:refreshCampaignTrialCombat(definition,state),event,impacts}
 }

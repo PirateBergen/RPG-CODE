@@ -340,6 +340,7 @@
       "platform/storage/draft-audio.js",
       "presentation/audio/draft-map-audio.js",
       "presentation/draft-map-transition.js",
+      "presentation/draft-combat-feedback.js",
       "interface/editor/character-profile.js",
       "presentation/image-motion.js",
       "interface/editor/animation-workshop.js",
@@ -382,7 +383,8 @@
       "interface/editor/first-campaign-guide.css",
       "interface/editor/context-help.css",
       "interface/editor/combat-play-skin.css",
-      "presentation/styles/draft-map-transition.css"
+      "presentation/styles/draft-map-transition.css",
+      "presentation/styles/draft-combat-feedback.css"
     ]
   }
 }

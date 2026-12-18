@@ -9,6 +9,7 @@ function removeDraftLocation(definition,id) {
 }
 function createDraftLocationPanel({getDefinition,replaceDefinition,changed,message,audioLibrary}) {
   const $=id=>document.getElementById(id),dialog=$('locationDialog')
+  const contextual=setupDraftLocationHelp(dialog)
   let selected=null,background=null,generation=0,sequence=0,pending=0
   function preview() {
     $('locationBackgroundPreview').hidden=!background
@@ -20,7 +21,7 @@ function createDraftLocationPanel({getDefinition,replaceDefinition,changed,messa
     if(image)$('locationSceneImage').src=image;else $('locationSceneImage').removeAttribute('src')
     $('locationSceneTitle').textContent=name || 'Votre lieu';$('locationSceneDescription').textContent=description || '';$('locationScene').showModal();$('locationSceneClose').focus()
   }
-  $('locationSceneClose').addEventListener('click',()=>$('locationScene').close())
+  $('locationSceneClose').addEventListener('click',()=>$('locationScene').close());$('locationScene').addEventListener('cancel',event=>{event.preventDefault();$('locationScene').close()})
   $('locationSceneOpen').addEventListener('click',()=>{if(pending){$('locationError').textContent='Attendez la fin de la préparation de l’image.';return}scene(background,$('locationName').value,$('locationDescription').value)})
   $('locationBackgroundFile').addEventListener('change',async()=>{
     const file=$('locationBackgroundFile').files[0],token=generation,request=++sequence;$('locationBackgroundFile').value='';if(!file)return
@@ -32,6 +33,7 @@ function createDraftLocationPanel({getDefinition,replaceDefinition,changed,messa
   $('locationBackgroundRemove').addEventListener('click',()=>{sequence++;background=null;preview()})
   for(const [value,label] of Object.entries(DRAFT_LOCATION_TYPES)){const option=document.createElement('option');option.value=value;option.textContent=label;$('locationType').append(option)}
   function edit(place,groupId='') {
+    contextual.close()
     generation++;pending=0;background=place?.background || null;$('locationBackgroundFile').value='';preview()
     audioLibrary.fillSelect($('locationAudioSelect'),place?.audioId || '')
     $('locationGroup').replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent='À classer';$('locationGroup').append(empty);for(const group of getDefinition().mapGroups || []){const option=document.createElement('option');option.value=group.id;option.textContent=group.name;$('locationGroup').append(option)}$('locationGroup').value=place?.groupId || groupId

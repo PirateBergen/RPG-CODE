@@ -1,8 +1,8 @@
 // Inline, optional tutorials. Revealing a field never changes its value or runs an action.
-function createDraftContextHelp(root,{id,title,steps}){
+function createDraftContextHelp(root,{id,title,steps,anchor='h2',cancelDialog=root}){
   const trigger=document.createElement('button');trigger.type='button';trigger.id=id+'Open';trigger.className='context-help-trigger';trigger.textContent='Comment faire ici ?';trigger.setAttribute('aria-controls',id);trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Comment faire ici ? — '+title)
   const panel=document.createElement('aside');panel.id=id;panel.className='editor-context-help';panel.hidden=true;panel.setAttribute('aria-label','Aide : '+title);panel.innerHTML='<div class="context-help-heading"><span data-help-count></span><button type="button" data-help-close>Fermer l’aide · Échap</button></div><h3 data-help-title></h3><p data-help-text></p><div class="context-help-controls"><button type="button" data-help-show>Me montrer</button><button type="button" data-help-back>Précédent</button><button type="button" data-help-next>Suivant</button></div>'
-  const heading=root.querySelector('h2');heading.after(trigger,panel);let index=0,highlight=null,timer=null
+  const heading=root.querySelector(anchor);heading.after(trigger,panel);let index=0,highlight=null,timer=null
   const $=selector=>panel.querySelector(selector)
   function clear(){clearTimeout(timer);highlight?.classList.remove('context-help-highlight');highlight=null}
   function render(){const step=steps[index];$('[data-help-count]').textContent=title+' · '+(index+1)+' / '+steps.length;$('[data-help-title]').textContent=step.title;$('[data-help-text]').textContent=step.text;$('[data-help-back]').disabled=index===0;$('[data-help-next]').textContent=index===steps.length-1?'Terminer l’aide':'Suivant'}
@@ -10,7 +10,7 @@ function createDraftContextHelp(root,{id,title,steps}){
   trigger.addEventListener('click',()=>{index=0;panel.hidden=false;trigger.setAttribute('aria-expanded','true');render();panel.scrollIntoView({block:'start'});$('[data-help-show]').focus({preventScroll:true})})
   $('[data-help-close]').addEventListener('click',()=>close(true));$('[data-help-back]').addEventListener('click',()=>{clear();index=Math.max(0,index-1);render();panel.scrollIntoView({block:'start'})});$('[data-help-next]').addEventListener('click',()=>{if(index===steps.length-1){close(true);return}clear();index++;render();panel.scrollIntoView({block:'start'})})
   $('[data-help-show]').addEventListener('click',()=>{clear();const target=root.querySelector(steps[index].target);if(!target)return;for(let parent=target.parentElement;parent&&parent!==root;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;target.scrollIntoView({block:'center'});target.classList.add('context-help-highlight');highlight=target;if(target.matches('input,select,textarea,button,summary'))target.focus({preventScroll:true});timer=setTimeout(clear,3500)})
-  root.addEventListener('cancel',event=>{if(event.target===root&&!panel.hidden){event.preventDefault();close(true)}});root.addEventListener('close',()=>close())
+  cancelDialog.addEventListener('cancel',event=>{if(event.target===cancelDialog&&!event.defaultPrevented&&!panel.hidden&&!root.hidden&&root.getClientRects().length){event.preventDefault();close(true)}});cancelDialog.addEventListener('close',()=>close());if(cancelDialog!==root)new MutationObserver(()=>{if(root.hidden)close()}).observe(root,{attributes:true,attributeFilter:['hidden']})
   return {close}
 }
 function setupDraftAbilityHelp(){

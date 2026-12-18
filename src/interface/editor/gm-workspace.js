@@ -16,6 +16,7 @@ function createDraftGmWorkspace({animationWorkshop,getDraftId,getDefinition,repl
   dialog.addEventListener('cancel',event=>{if(event.target===dialog&&$('workspaceFiles').open){event.preventDefault();$('workspaceFiles').open=false}})
   dialog.addEventListener('close',()=>{$('workspaceFiles').open=false;audioLibrary.setWorkspaceOpen(false);npcPanel.close();actionPanel.close();if(getDefinition())board.render(getDefinition().locations?.find(place=>place.id===locationId),selectedId,tokens())})
   $('workspaceNotes').addEventListener('input',()=>{replaceDefinition({...getDefinition(),preparationNotes:$('workspaceNotes').value});changed();status('Notes modifiées. Enregistrez le brouillon pour les conserver.')})
+  setupDraftMapOverviewHelp(dialog)
   const npcPanel=createDraftNpcPanel({getDefinition,commit,status,getLocationId:()=>locationId})
   const actionPanel=createDraftGmActionPanel({animationWorkshop,getDefinition,getDraftId,commit,status,getLocationId:()=>locationId,audioLibrary})
   const battlePresentation=createDraftBattlePresentation({getDefinition,audioLibrary})

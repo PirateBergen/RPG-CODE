@@ -243,6 +243,7 @@ function removeDraftLocation(definition,id) {
 }
 function createDraftLocationPanel({getDefinition,replaceDefinition,changed,message,audioLibrary}) {
   const $=id=>document.getElementById(id),dialog=$('locationDialog')
+  const contextual=setupDraftLocationHelp(dialog)
   let selected=null,background=null,generation=0,sequence=0,pending=0
   function preview() {
     $('locationBackgroundPreview').hidden=!background
@@ -254,7 +255,7 @@ function createDraftLocationPanel({getDefinition,replaceDefinition,changed,messa
     if(image)$('locationSceneImage').src=image;else $('locationSceneImage').removeAttribute('src')
     $('locationSceneTitle').textContent=name || 'Votre lieu';$('locationSceneDescription').textContent=description || '';$('locationScene').showModal();$('locationSceneClose').focus()
   }
-  $('locationSceneClose').addEventListener('click',()=>$('locationScene').close())
+  $('locationSceneClose').addEventListener('click',()=>$('locationScene').close());$('locationScene').addEventListener('cancel',event=>{event.preventDefault();$('locationScene').close()})
   $('locationSceneOpen').addEventListener('click',()=>{if(pending){$('locationError').textContent='Attendez la fin de la préparation de l’image.';return}scene(background,$('locationName').value,$('locationDescription').value)})
   $('locationBackgroundFile').addEventListener('change',async()=>{
     const file=$('locationBackgroundFile').files[0],token=generation,request=++sequence;$('locationBackgroundFile').value='';if(!file)return
@@ -266,6 +267,7 @@ function createDraftLocationPanel({getDefinition,replaceDefinition,changed,messa
   $('locationBackgroundRemove').addEventListener('click',()=>{sequence++;background=null;preview()})
   for(const [value,label] of Object.entries(DRAFT_LOCATION_TYPES)){const option=document.createElement('option');option.value=value;option.textContent=label;$('locationType').append(option)}
   function edit(place,groupId='') {
+    contextual.close()
     generation++;pending=0;background=place?.background || null;$('locationBackgroundFile').value='';preview()
     audioLibrary.fillSelect($('locationAudioSelect'),place?.audioId || '')
     $('locationGroup').replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent='À classer';$('locationGroup').append(empty);for(const group of getDefinition().mapGroups || []){const option=document.createElement('option');option.value=group.id;option.textContent=group.name;$('locationGroup').append(option)}$('locationGroup').value=place?.groupId || groupId
@@ -404,10 +406,10 @@ function createDraftSequencePlayer(stage,effects,onPhase) {
   return {play,cancel}
 }
 // Inline, optional tutorials. Revealing a field never changes its value or runs an action.
-function createDraftContextHelp(root,{id,title,steps}){
+function createDraftContextHelp(root,{id,title,steps,anchor='h2',cancelDialog=root}){
   const trigger=document.createElement('button');trigger.type='button';trigger.id=id+'Open';trigger.className='context-help-trigger';trigger.textContent='Comment faire ici ?';trigger.setAttribute('aria-controls',id);trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Comment faire ici ? — '+title)
   const panel=document.createElement('aside');panel.id=id;panel.className='editor-context-help';panel.hidden=true;panel.setAttribute('aria-label','Aide : '+title);panel.innerHTML='<div class="context-help-heading"><span data-help-count></span><button type="button" data-help-close>Fermer l’aide · Échap</button></div><h3 data-help-title></h3><p data-help-text></p><div class="context-help-controls"><button type="button" data-help-show>Me montrer</button><button type="button" data-help-back>Précédent</button><button type="button" data-help-next>Suivant</button></div>'
-  const heading=root.querySelector('h2');heading.after(trigger,panel);let index=0,highlight=null,timer=null
+  const heading=root.querySelector(anchor);heading.after(trigger,panel);let index=0,highlight=null,timer=null
   const $=selector=>panel.querySelector(selector)
   function clear(){clearTimeout(timer);highlight?.classList.remove('context-help-highlight');highlight=null}
   function render(){const step=steps[index];$('[data-help-count]').textContent=title+' · '+(index+1)+' / '+steps.length;$('[data-help-title]').textContent=step.title;$('[data-help-text]').textContent=step.text;$('[data-help-back]').disabled=index===0;$('[data-help-next]').textContent=index===steps.length-1?'Terminer l’aide':'Suivant'}
@@ -415,7 +417,7 @@ function createDraftContextHelp(root,{id,title,steps}){
   trigger.addEventListener('click',()=>{index=0;panel.hidden=false;trigger.setAttribute('aria-expanded','true');render();panel.scrollIntoView({block:'start'});$('[data-help-show]').focus({preventScroll:true})})
   $('[data-help-close]').addEventListener('click',()=>close(true));$('[data-help-back]').addEventListener('click',()=>{clear();index=Math.max(0,index-1);render();panel.scrollIntoView({block:'start'})});$('[data-help-next]').addEventListener('click',()=>{if(index===steps.length-1){close(true);return}clear();index++;render();panel.scrollIntoView({block:'start'})})
   $('[data-help-show]').addEventListener('click',()=>{clear();const target=root.querySelector(steps[index].target);if(!target)return;for(let parent=target.parentElement;parent&&parent!==root;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;target.scrollIntoView({block:'center'});target.classList.add('context-help-highlight');highlight=target;if(target.matches('input,select,textarea,button,summary'))target.focus({preventScroll:true});timer=setTimeout(clear,3500)})
-  root.addEventListener('cancel',event=>{if(event.target===root&&!panel.hidden){event.preventDefault();close(true)}});root.addEventListener('close',()=>close())
+  cancelDialog.addEventListener('cancel',event=>{if(event.target===cancelDialog&&!event.defaultPrevented&&!panel.hidden&&!root.hidden&&root.getClientRects().length){event.preventDefault();close(true)}});cancelDialog.addEventListener('close',()=>close());if(cancelDialog!==root)new MutationObserver(()=>{if(root.hidden)close()}).observe(root,{attributes:true,attributeFilter:['hidden']})
   return {close}
 }
 function setupDraftAbilityHelp(){
@@ -441,6 +443,30 @@ function setupDraftGmActionHelp(){
   const hint=document.createElement('p');hint.className='context-field-example';hint.textContent='Commencez par une seule étape Texte. Vous pourrez ensuite ajouter un PNJ, une image ou une action de jeu. Un texte attend toujours votre clic ; modifier des PV ou lancer un combat demande votre confirmation.';document.getElementById('gmActionSteps').before(hint)
   const help=createDraftContextHelp(root,{id:'gmActionContextHelp',title:'Les boutons MJ',steps:[{title:'Donnez une identité à votre bouton',text:'Choisissez un nom, un emoji facultatif et son onglet de rangement. L’aperçu indique exactement où le retrouver dans le menu MJ de la partie.',target:'#gmActionName'},{title:'Ajoutez ce qui se passe, dans l’ordre',text:'Pour commencer, cliquez sur + Texte. Ajoutez ensuite vos étapes si besoin. Autres possibilités contient les sons, effets, modifications de PV et combats. Déplacez les étapes avec les flèches ; le texte reste lisible jusqu’à votre clic.',target:'#gmActionAddSteps'},{title:'Testez sans modifier votre partie d’essai',text:'Tester le bouton montre la scène et simule les effets de jeu. Vous pouvez passer un effet sans l’appliquer. Dans la vue de jeu, Déclencher agit sur l’essai local après votre confirmation.',target:'#gmActionTest'},{title:'Appliquez le bouton puis enregistrez',text:'Appliquer le bouton l’ajoute à la campagne en préparation. Enregistrez le brouillon pour le retrouver. L’atelier d’animation personnalise une étape ; il ne crée pas un bouton supplémentaire.',target:'#gmActionApply'}]})
   return {open(action){help.close();more.open=!!action?.steps.some(step=>!['text','npc','imageMotion'].includes(step.kind))},revealUsed(steps){if(steps.some(step=>!['text','npc','imageMotion'].includes(step.kind)))more.open=true}}
+}
+function setupDraftMapOverviewHelp(dialog){
+  return createDraftContextHelp(document.getElementById('workspace-maps'),{id:'mapContextHelp',title:'Les cartes',anchor:'.prep-region-toolbar',cancelDialog:dialog,steps:[
+    {title:'Rangez vos cartes par région',text:'Un onglet est un groupe de cartes : par exemple Forêt, puis Clairière et Grotte à l’intérieur. Créez autant de régions utiles à votre histoire. Vous pouvez aussi garder des cartes dans À classer.',target:'#prepAddRegion'},
+    {title:'Ajoutez le premier lieu',text:'Ajouter une carte ouvre sa fiche : donnez-lui un nom et importez son décor si vous en avez un. L’image est facultative. Les héros apparaissent automatiquement ; aucun pion n’est à ajouter à la main.',target:'#prepCreateMap'},
+    {title:'Préparez l’ambiance sonore',text:'Importez votre musique dans Mes sons, puis choisissez-la pour la carte. Pour plusieurs cartes avec la même ambiance, réutilisez la même entrée de bibliothèque : la lecture continue entre elles sans repartir à zéro.',target:'#mapManageAudio'},
+    {title:'Essayez la carte et conservez-la',text:'Déplacez les héros sur la carte et ajustez le zoom si besoin. Voir la partie, en haut, permet de tester sans changer les fiches de départ. Enregistrez le brouillon, puis exportez une copie pour le conserver hors du navigateur.',target:'#prepZoom'}
+  ]})
+}
+function setupDraftLocationHelp(dialog){
+  return createDraftContextHelp(dialog,{id:'locationContextHelp',title:'Le décor d’un lieu',steps:[
+    {title:'Nommez le lieu et choisissez sa région',text:'Le nom sert à retrouver cette carte. L’onglet de région la range avec les autres lieux de la même zone. Les régions se créent dans Espace MJ → Cartes et lieux ; À classer reste possible.',target:'#locationName'},
+    {title:'Importez une image de fond si vous le souhaitez',text:'PNG, JPEG et WebP sont acceptés. Le décor est réduit sans recadrage et inclus dans le brouillon. Contrairement à une image de PNJ, sa transparence prend un fond sombre. Vous pouvez aussi créer le lieu sans image.',target:'#locationBackgroundFile'},
+    {title:'Choisissez une musique de la bibliothèque',text:'Ajouter ou gérer les sons permet d’importer vos fichiers personnels. Choisissez la même entrée sur plusieurs cartes pour garder la lecture en cours. Les fichiers audio originaux restent à conserver et à réassocier sur un autre navigateur.',target:'#locationAudioSelect'},
+    {title:'Regardez le résultat avant d’appliquer',text:'L’aperçu du lieu montre le décor, son nom et sa description. Les notes MJ ne s’affichent pas dans l’essai, mais sont conservées dans le fichier de campagne. Appliquer au lieu ajoute la fiche au brouillon ; enregistrez ensuite la campagne.',target:'#locationSceneOpen'}
+  ]})
+}
+function setupDraftNpcHelp(){
+  return createDraftContextHelp(document.getElementById('workspace-npcs'),{id:'npcContextHelp',title:'Les PNJ',anchor:':scope>h3',cancelDialog:document.getElementById('gmWorkspace'),steps:[
+    {title:'Créez un personnage de votre histoire',text:'Un PNJ est un personnage joué par le maître du jeu. Commencez par son nom. La description sert à votre préparation : lors de son apparition, la vue de jeu montre seulement son nom et son image.',target:'#workspaceNpcName'},
+    {title:'Ajoutez son image, si vous en avez une',text:'Une image en pied est pratique pour son apparition. L’import conserve un fond déjà transparent, mais ne supprime pas un fond existant. L’image est facultative : vous pouvez commencer par une fiche sans photo.',target:'#workspaceNpcImage'},
+    {title:'Choisissez les cartes où le retrouver',text:'Cochez un ou plusieurs lieux pour retrouver ce PNJ dans leurs onglets. Sans carte cochée, sa fiche reste dans À classer. Les onglets du haut filtrent votre liste ; ils ne suppriment aucun personnage.',target:'#npcLocationChoices'},
+    {title:'Créez la fiche, puis testez son apparition',text:'Créer ce PNJ, ou Appliquer au PNJ pendant une modification, ajoute la fiche au brouillon. Le bouton Afficher sur sa fiche permet ensuite de tester son apparition et son nom sur un décor. Enregistrez le brouillon pour conserver la fiche.',target:'#workspaceNpcAdd'}
+  ]})
 }
 const DRAFT_ABILITY_VISUALS={none:'Aucun effet ajouté',slash:'Entaille',projectile:'Projectile magique',fire:'Flammes',frost:'Givre',lightning:'Éclair',heal:'Halo de soin',shield:'Bouclier',smoke:'Brume sombre',swarm:'Nuée de particules'}
 function setDraftAbility(definition,heroId,ability,ownerKind='character') {
@@ -658,18 +684,19 @@ function createDraftMapNavigator({getDefinition,commit,onSelect,onCreateMap,onEd
 }
 function createDraftNpcPanel({getDefinition,commit,status,getLocationId}) {
   const $=id=>document.getElementById(id);let filter='all',editing=null,image=null,generation=0,pending=false
+  const contextual=setupDraftNpcHelp()
   const places=()=>getDefinition()?.locations || []
   function attempt(fn){return ()=>{try{fn()}catch(error){status(error.message,true)}}}
   function preview(){ $('workspaceNpcPreview').hidden=!image;if(image)$('workspaceNpcPreview').src=image;else $('workspaceNpcPreview').removeAttribute('src') }
   function choices(ids=[]){const list=$('npcLocationChoices');list.replaceChildren();for(const place of places()){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=place.id;check.checked=ids.includes(place.id);label.append(check,document.createTextNode(place.name));list.append(label)}if(!list.children.length)list.textContent='Créez des cartes pour y classer vos PNJ.'}
-  function reset(npc){generation++;pending=false;editing=npc?.id || null;image=npc?.image || null;$('workspaceNpcName').value=npc?.name || '';$('workspaceNpcDescription').value=npc?.description || '';$('workspaceNpcImage').value='';choices(npc?.locationIds || (places().some(p=>p.id===filter)?[filter]:[]));preview();$('workspaceNpcAdd').textContent=npc?'Appliquer au PNJ':'Créer ce PNJ';$('npcCancelEdit').hidden=!npc}
+  function reset(npc){contextual.close();generation++;pending=false;editing=npc?.id || null;image=npc?.image || null;$('workspaceNpcName').value=npc?.name || '';$('workspaceNpcDescription').value=npc?.description || '';$('workspaceNpcImage').value='';choices(npc?.locationIds || (places().some(p=>p.id===filter)?[filter]:[]));preview();$('workspaceNpcAdd').textContent=npc?'Appliquer au PNJ':'Créer ce PNJ';$('npcCancelEdit').hidden=!npc}
   $('workspaceNpcImage').addEventListener('change',async()=>{const file=$('workspaceNpcImage').files[0];$('workspaceNpcImage').value='';if(!file)return;const token=++generation;pending=true;try{const value=await readDraftImage(file,{maxSide:1200,maxLength:600000,preserveTransparency:true});if(token===generation){image=value;preview();status('Image du PNJ prête.')}}catch(error){if(token===generation)status(error.message,true)}finally{if(token===generation)pending=false}})
   $('workspaceNpcRemoveImage').addEventListener('click',()=>{generation++;pending=false;image=null;preview()})
   $('npcCancelEdit').addEventListener('click',()=>reset())
   $('workspaceNpcAdd').addEventListener('click',attempt(()=>{if(pending)throw Error('Attendez la préparation de l’image du PNJ.');const npc={id:editing || 'npc-'+crypto.randomUUID(),name:$('workspaceNpcName').value.trim(),description:$('workspaceNpcDescription').value,locationIds:[...document.querySelectorAll('#npcLocationChoices input:checked').values()].map(el=>el.value),...(image?{image}:{})},all=getDefinition().npcs || [];commit(createCampaignDefinition({...getDefinition(),npcs:editing?all.map(item=>item.id===editing?npc:item):[...all,npc]}));reset();render()}))
   function background(){const place=places().find(item=>item.id===$('npcSceneMap').value);$('npcSceneBackground').hidden=!place?.background;if(place?.background)$('npcSceneBackground').src=place.background;else $('npcSceneBackground').removeAttribute('src')}
   function show(npc){const select=$('npcSceneMap');select.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Sans décor';select.append(blank);for(const place of places()){const option=document.createElement('option');option.value=place.id;option.textContent=place.name;select.append(option)}select.value=(places().some(p=>p.id===filter)?filter:npc.locationIds?.[0]) || getLocationId() || '';background();$('npcSceneName').textContent=npc.name;$('npcSceneImage').hidden=!npc.image;if(npc.image)$('npcSceneImage').src=npc.image;else $('npcSceneImage').removeAttribute('src');$('npcScene').showModal();$('npcSceneClose').focus()}
-  $('npcSceneMap').addEventListener('change',background);$('npcSceneClose').addEventListener('click',()=>$('npcScene').close());$('npcScene').addEventListener('close',()=>{for(const id of ['npcSceneImage','npcSceneBackground'])$(id).removeAttribute('src');$('npcSceneName').textContent=''})
+  $('npcScene').addEventListener('cancel',event=>{event.preventDefault();$('npcScene').close()});$('npcSceneMap').addEventListener('change',background);$('npcSceneClose').addEventListener('click',()=>$('npcScene').close());$('npcScene').addEventListener('close',()=>{for(const id of ['npcSceneImage','npcSceneBackground'])$(id).removeAttribute('src');$('npcSceneName').textContent=''})
   function render(){const all=getDefinition().npcs || [];if(!['all','unassigned',...places().map(p=>p.id)].includes(filter))filter='all';const tabs=$('npcMapTabs');tabs.replaceChildren();const groups=[{id:'all',name:'Tous'},{id:'unassigned',name:'À classer'},...places()];const matches=(npc,key)=>key==='all'||(key==='unassigned'?!npc.locationIds?.length:npc.locationIds?.includes(key));for(const [index,group]of groups.entries()){const tab=document.createElement('button');tab.type='button';tab.id='npc-tab-'+group.id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','workspaceNpcs');tab.setAttribute('aria-selected',String(filter===group.id));tab.tabIndex=filter===group.id?0:-1;tab.textContent=group.name+' ('+all.filter(n=>matches(n,group.id)).length+')';tab.addEventListener('click',()=>{filter=group.id;render();if(!editing)choices(places().some(p=>p.id===filter)?[filter]:[])});tab.addEventListener('keydown',event=>{let next;if(event.key==='ArrowRight')next=(index+1)%groups.length;if(event.key==='ArrowLeft')next=(index+groups.length-1)%groups.length;if(event.key==='Home')next=0;if(event.key==='End')next=groups.length-1;if(next!==undefined){event.preventDefault();filter=groups[next].id;render();$('npc-tab-'+filter).focus()}});tabs.append(tab)}
     const list=$('workspaceNpcs');list.setAttribute('aria-labelledby','npc-tab-'+filter);list.replaceChildren();for(const npc of all.filter(n=>matches(n,filter))){const card=document.createElement('article'),name=document.createElement('h3'),text=document.createElement('p'),where=document.createElement('p');card.className='workspace-card npc-card';name.textContent=npc.name;text.textContent=npc.description;where.className='hint';where.textContent=(npc.locationIds || []).map(id=>places().find(p=>p.id===id)?.name).join(' · ') || 'À classer';card.append(name,where,text);if(npc.image){const img=document.createElement('img');img.src=npc.image;img.alt='';img.className='npc-card-image';card.prepend(img)}for(const [label,action]of [['Afficher',()=>show(npc)],['Modifier',()=>{reset(npc);$('npcEditor').open=true;$('workspaceNpcName').focus()}],['Retirer',()=>{if(!window.confirm('Retirer ce PNJ et ses pions de préparation ?'))return;commit(createCampaignDefinition({...getDefinition(),...withoutDraftActorTokens(getDefinition(),'npc',npc.id),npcs:all.filter(item=>item.id!==npc.id)}));if(editing===npc.id)reset();render()}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-label',label+' le PNJ '+npc.name);button.addEventListener('click',attempt(action));card.append(button)}list.append(card)}if(!list.children.length)list.textContent='Aucun PNJ dans cet onglet.';$('workspaceAlliesInfo').textContent=getDefinition().allies?.length?getDefinition().allies.length+' alliés du modèle sont conservés pour la campagne.':'';if(!editing)choices([...document.querySelectorAll('#npcLocationChoices input:checked')].map(el=>el.value))
   }
@@ -980,6 +1007,7 @@ function createDraftGmWorkspace({animationWorkshop,getDraftId,getDefinition,repl
   dialog.addEventListener('cancel',event=>{if(event.target===dialog&&$('workspaceFiles').open){event.preventDefault();$('workspaceFiles').open=false}})
   dialog.addEventListener('close',()=>{$('workspaceFiles').open=false;audioLibrary.setWorkspaceOpen(false);npcPanel.close();actionPanel.close();if(getDefinition())board.render(getDefinition().locations?.find(place=>place.id===locationId),selectedId,tokens())})
   $('workspaceNotes').addEventListener('input',()=>{replaceDefinition({...getDefinition(),preparationNotes:$('workspaceNotes').value});changed();status('Notes modifiées. Enregistrez le brouillon pour les conserver.')})
+  setupDraftMapOverviewHelp(dialog)
   const npcPanel=createDraftNpcPanel({getDefinition,commit,status,getLocationId:()=>locationId})
   const actionPanel=createDraftGmActionPanel({animationWorkshop,getDefinition,getDraftId,commit,status,getLocationId:()=>locationId,audioLibrary})
   const battlePresentation=createDraftBattlePresentation({getDefinition,audioLibrary})

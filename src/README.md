@@ -269,3 +269,11 @@ Les attaques gardent nom, type, cible et puissance visibles. Dé, statistique, r
 Le composeur MJ affiche d’abord Texte, PNJ et Animation d’image ; les autres étapes restent disponibles sous Autres possibilités. Une fiche ou un modèle qui les utilise rouvre ce groupe. Les étapes, identifiants, valeurs et données d’export restent identiques. L’aide distingue le test visuel/simulé, le déclenchement dans l’essai, l’application au brouillon et son enregistrement. Les commandes de validation restent lisibles sur mobile.
 
 Vérification : `context-help-browser.cjs` sur quatre formats (révélation des champs sans écriture, fermeture avec Échap, exemples, validation, valeurs avancées conservées, sauvegarde/export et isolation de la campagne historique), en complément du parcours complet de l’éditeur et des tests d’animation.
+
+## Aide des cartes, lieux et PNJ
+
+`place-context-help.js` étend le même tutoriel facultatif de quatre étapes à l’onglet Cartes et lieux, à la fiche d’un lieu et à l’onglet PNJ. Les consignes montrent régions, ajout de carte, import du décor, musique réutilisable et conservation ; pour les PNJ, elles couvrent nom, image facultative, cartes associées et apparition. Elles distinguent la conservation d’un fond transparent de son détourage et rappellent que les notes de préparation restent incluses dans le fichier de campagne.
+
+Le lecteur d’aide accepte une ancre d’insertion et une fenêtre propriétaire pour les panneaux intégrés. Échap respecte d’abord le menu Fichiers, puis l’aide de l’onglet visible, puis la fenêtre. Changer d’onglet ou fermer l’espace MJ nettoie l’aide et le repère, sans écrire ni remettre à zéro les champs en préparation. Les aperçus de lieu et de PNJ gèrent explicitement leur annulation pour qu’un seul aperçu se ferme, en conservant le formulaire sous-jacent. Les identifiants, formats, médias, réglages audio et données historiques restent inchangés.
+
+`place-context-help-browser.cjs` vérifie les quatre formats : champs révélés sans création ni modification automatique, ordre d’Échap, saisie conservée, fermeture au changement d’onglet, création réelle d’une région, d’une carte et d’un PNJ, aperçu et export, en plus de l’isolation des données de la Prophétie. Les anciens tutoriels sont vérifiés par `context-help-browser.cjs`.

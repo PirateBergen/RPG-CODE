@@ -347,6 +347,7 @@
       "interface/editor/ability-progression.js",
       "interface/editor/ability-sequence.js",
       "interface/editor/context-help.js",
+      "interface/editor/place-context-help.js",
       "interface/editor/abilities.js",
       "interface/editor/enemy-templates.js",
       "interface/editor/bestiary.js",

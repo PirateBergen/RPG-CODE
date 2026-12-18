@@ -17,6 +17,7 @@ function removeDraftAbility(definition,heroId,id,ownerKind='character') {
 }
 function createDraftAbilityPanel({animationWorkshop,getDefinition,replaceDefinition,changed,message}) {
   const $=id=>document.getElementById(id)
+  const contextual=setupDraftAbilityHelp()
   const imageMotion=createDraftImageMotionPlayer($('abilityMotionLayer'))
   const progression=createDraftAbilityProgression()
   const sequenceEditor=createDraftSequenceEditor({onPreview:quickPreview})
@@ -56,7 +57,7 @@ function createDraftAbilityPanel({animationWorkshop,getDefinition,replaceDefinit
     selected=ability?.id || null;generation++;pending=0;image=ability?.visual.image || null;picture();$('abilityImageFile').value=''
     $('abilityKind').value=ability?.kind || newKind;kind();$('abilityName').value=ability?.name || '';$('abilityDescription').value=ability?.description || '';$('abilityType').value=ability?.type || 'damage';$('abilityDice').value=ability?.dice || 6;$('abilityStat').value=ability?.stat || 'force';$('abilityTarget').value=ability?.target || 'enemy'
     for(const [key,value] of Object.entries({powerMin:4,powerMax:8,cooldown:0,uses:0}))$('ability-'+key).value=ability?.[key] ?? value
-    $('abilityEffect').value=ability?.effect.kind || 'none';$('abilityEffectValue').value=ability?.effect.value ?? 0;$('abilityEffectTurns').value=ability?.effect.turns ?? 1;$('abilityPreset').value=ability?.visual.preset || 'slash';$('abilityColor').value=ability?.visual.color || '#d8b477';$('abilityIntensity').value=ability?.visual.intensity || 2;sequenceEditor.open(ability);$('abilityError').textContent='';$('abilityRemove').hidden=!ability;$('abilityDialog').showModal();$('abilityName').focus()
+    $('abilityEffect').value=ability?.effect.kind || 'none';$('abilityEffectValue').value=ability?.effect.value ?? 0;$('abilityEffectTurns').value=ability?.effect.turns ?? 1;$('abilityPreset').value=ability?.visual.preset || 'slash';$('abilityColor').value=ability?.visual.color || '#d8b477';$('abilityIntensity').value=ability?.visual.intensity || 2;sequenceEditor.open(ability);$('abilityError').textContent='';$('abilityRemove').hidden=!ability;contextual.open(ability);$('abilityDialog').showModal();$('abilityName').focus()
   }
   function preview(ability) {
     resolveCampaignAbilityLevel(ability,$('abilityTestLevel').valueAsNumber)

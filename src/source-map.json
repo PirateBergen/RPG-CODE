@@ -346,6 +346,7 @@
       "interface/editor/locations.js",
       "interface/editor/ability-progression.js",
       "interface/editor/ability-sequence.js",
+      "interface/editor/context-help.js",
       "interface/editor/abilities.js",
       "interface/editor/enemy-templates.js",
       "interface/editor/bestiary.js",
@@ -375,7 +376,8 @@
       "interface/editor/gm-actions.css",
       "interface/editor/campaign-play-view.css",
       "interface/editor/animation-workshop.css",
-      "interface/editor/first-campaign-guide.css"
+      "interface/editor/first-campaign-guide.css",
+      "interface/editor/context-help.css"
     ]
   }
 }

@@ -1,6 +1,6 @@
 (() => {
   const $=id=>document.getElementById(id)
-  let current=null, dirty=false, copyMode=false, store
+  let current=null, dirty=false, copyMode=false, store, onboarding,guideCreation=false,editGeneration=0
   try { store=createLocalCampaignDraftStore(window.localStorage) } catch { /* Export remains available without storage. */ }
   const message=(text,error=false)=>{ $(error?'error':'status').textContent=text; $(error?'status':'error').textContent='';if($('gmWorkspace').open){$('workspaceStatus').textContent=text;$('workspaceStatus').classList.toggle('workspace-error',error)} }
   const guard=fn=>async(...args)=>{try{await fn(...args)}catch(error){message(error.message || 'Impossible de terminer cette action.',true)}}
@@ -13,13 +13,13 @@
   const locationPanel=createDraftLocationPanel({getDefinition:()=>current.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},message,audioLibrary})
   const bestiaryPanel=createDraftBestiaryPanel({getDefinition:()=>current.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},message,onAbilities:id=>abilityPanel.open(id,'enemy')})
   const workspace=createDraftGmWorkspace({animationWorkshop,onPreviewAbility:(...args)=>abilityPanel.previewFor(...args),getDraftId:()=>current?.draftId,getDefinition:()=>current?.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},onCreateMap:groupId=>locationPanel.create(groupId),onEditMap:place=>locationPanel.edit(place),onSave:()=>{if(!$('title').value.trim()){workspace.showTab('campaign');$('title').focus();throw Error('Donnez un titre à la campagne avant de l’enregistrer.');}$('editor').requestSubmit()},message,audioLibrary})
-  function mark(value) { dirty=value; $('state').textContent=value?'Modifications non enregistrées':'Brouillon enregistré localement'; $('delete').disabled=!current?.revision;$('selectedCampaignState').textContent=$('state').textContent }
+  function mark(value) { editGeneration++;dirty=value; $('state').textContent=value?'Modifications non enregistrées':'Brouillon enregistré localement — dans ce navigateur'; $('delete').disabled=!current?.revision;$('selectedCampaignState').textContent=$('state').textContent;onboarding?.refresh() }
   function definition() {return createCampaignDefinition({...current.definition,title:$('title').value.trim(),description:$('description').value})}
   function open(record) {
     current=record; $('empty').hidden=true; $('editor').hidden=false;$('selectedCampaign').hidden=false;$('selectedCampaignTitle').textContent=record.definition.title
     $('title').value=record.definition.title; $('description').value=record.definition.description || ''
     summary();characterPanel.render();locationPanel.render();bestiaryPanel.render();workspace.render()
-    mark(!record.revision);if(!$('gmWorkspace').open)workspace.open(); message(record.revision?'Brouillon ouvert.':'Brouillon prêt. Enregistrez-le pour le retrouver.'); refresh()
+    mark(!record.revision);onboarding?.load(record);if(!$('gmWorkspace').open)workspace.open(); message(record.revision?'Brouillon ouvert.':'Brouillon prêt. Enregistrez-le pour le retrouver.'); refresh()
   }
   function summary() {
     const d=current.definition
@@ -39,9 +39,9 @@
       if(issues.length)message(`${issues.length} brouillon(s) illisible(s), conservé(s) sans modification.`,true)
     }catch{message('Impossible de lire les brouillons locaux. Vos modifications restent exportables.',true)}
   }
-  function create(copy) {
+  function create(copy,guided=false) {
     if(!discard())return
-    copyMode=copy; $('newTitle').value=copy?'La Prophétie des Mouches — copie':''
+    guideCreation=guided;copyMode=copy; $('newTitle').value=copy?'La Prophétie des Mouches — copie':''
     $('createHeading').textContent=copy?'Copier le contenu de la Prophétie':'Une nouvelle campagne'
     $('create').showModal();$('newTitle').focus()
   }
@@ -49,8 +49,8 @@
   $('cancel').addEventListener('click',()=>$('create').close())
   $('creation').addEventListener('submit',guard(event=>{
     event.preventDefault();const title=$('newTitle').value.trim();if(!title)throw Error('Saisissez un titre.')
-    const base=copyMode?importCampaignDraft(exportCampaignDraft(ACTIVE_CAMPAIGN)):{schemaVersion:1,id:'campagne-'+uuid(),characters:[createDraftHero('heros','Mon premier héros')]}
-    open({draftId:uuid(),revision:0,definition:createCampaignDefinition({...base,title,description:''})});$('create').close();$('title').focus()
+    const base=copyMode?importCampaignDraft(exportCampaignDraft(ACTIVE_CAMPAIGN)):{schemaVersion:1,id:'campagne-'+uuid(),characters:[{...createDraftHero('heros','Mon premier héros'),...(guideCreation?{abilities:[createDraftStarterAbility()]}:{})}]}
+    open({draftId:uuid(),revision:0,definition:createCampaignDefinition({...base,title,description:''})});$('create').close();$('title').focus();if(guideCreation)onboarding.start(current)
   }))
   $('editor').addEventListener('input',()=>mark(true))
   $('editor').addEventListener('submit',guard(event=>{
@@ -61,7 +61,7 @@
   }))
   $('export').addEventListener('click',guard(()=>{
     const d=definition(),url=URL.createObjectURL(new Blob([exportCampaignDraft(d)],{type:'application/json'})),link=document.createElement('a')
-    link.href=url;link.download=d.id+'.campagne-brouillon.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Fichier de brouillon exporté. Les images ajoutées aux fiches et aux lieux sont incluses ; les autres médias restent des références.')
+    link.href=url;link.download=d.id+'.campagne-brouillon.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);onboarding?.exported();message('Copie proposée au téléchargement. Vérifiez votre dossier de téléchargements et gardez ce fichier avec votre campagne. Les musiques personnelles restent à conserver séparément.')
   }))
   $('delete').addEventListener('click',guard(()=>{
     if(!current?.revision || !window.confirm('Supprimer ce brouillon local et ses modifications ? Cette action ne touche aucune partie.'))return
@@ -76,5 +76,6 @@
   }))
   window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}})
   window.addEventListener('storage',event=>{if(event.key?.startsWith('rpg-campaign-editor:v1:draft:')){refresh();message('La bibliothèque a changé dans un autre onglet. Rouvrez le brouillon avant de le modifier ; exportez d’abord vos changements.')}})
+  onboarding=createDraftFirstCampaignGuide({getRecord:()=>current,isDirty:()=>dirty,getGeneration:()=>editGeneration,workspace,onCreate:()=>create(false,true),onDemo:async()=>{if(!discard())return;const token=editGeneration;message('Préparation de la démonstration…');const demo=await createDraftDiscoveryDemo('demo-decouverte-'+uuid());if(token!==editGeneration)throw Error('La campagne a changé pendant la préparation. Relancez la démonstration.');open({draftId:uuid(),revision:0,definition:demo});onboarding.start(current,'demo');message('Démonstration indépendante : explorez librement. Enregistrez-la seulement si vous souhaitez en garder une copie.')},message})
   refresh()
 })()

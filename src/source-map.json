@@ -363,6 +363,8 @@
       "interface/editor/combat-scenes.js",
       "interface/editor/gm-workspace.js",
       "interface/editor/audio-library.js",
+      "interface/editor/discovery-demo.js",
+      "interface/editor/first-campaign-guide.js",
       "interface/editor/campaign-editor.js"
     ],
     "campaign-editor.css": [
@@ -372,7 +374,8 @@
       "interface/editor/gm-workspace.css",
       "interface/editor/gm-actions.css",
       "interface/editor/campaign-play-view.css",
-      "interface/editor/animation-workshop.css"
+      "interface/editor/animation-workshop.css",
+      "interface/editor/first-campaign-guide.css"
     ]
   }
 }

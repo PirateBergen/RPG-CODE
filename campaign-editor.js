@@ -1407,6 +1407,22 @@ function createDraftFirstCampaignGuide({getRecord,isDirty,getGeneration,workspac
   $('campaignPlayPreview').addEventListener('close',()=>{if(progress&&currentId===getRecord()?.draftId){progress.tried=true;remember();refresh()}});$('gmWorkspace').addEventListener('close',clearHighlight)
   return {refresh,load,exported(){exportedCopy={id:getRecord()?.draftId,version:getGeneration()};refresh()},start(record){currentId=record.draftId;progress={step:0,paused:false,tried:false};guide.hidden=false;remember();refresh();show()}}
 }
+// Track unapplied editor dialogs separately from the committed draft's dirty flag.
+function createDraftPendingEdits(){
+  const ids=['create','characterDialog','locationDialog','abilityDialog','enemyDialog','mapGroupDialog','gmActionEditor','combatSceneEditor','animationWorkshop']
+  const baselines=new Map()
+  function snapshot(dialog){
+    return JSON.stringify([
+      [...dialog.querySelectorAll('input,textarea,select')].map(field=>[field.id,field.type,field.value,field.checked,field.tagName==='SELECT'&&field.multiple?[...field.selectedOptions].map(option=>option.value):null,[...(field.files || [])].map(file=>[file.name,file.size,file.lastModified])]),
+      [...dialog.querySelectorAll('img')].map(image=>[image.id,image.getAttribute('src')])
+    ])
+  }
+  const observer=new MutationObserver(records=>{
+    for(const {target:dialog}of records){if(dialog.open){if(!baselines.has(dialog))baselines.set(dialog,snapshot(dialog))}else baselines.delete(dialog)}
+  })
+  for(const id of ids){const dialog=document.getElementById(id);if(dialog){observer.observe(dialog,{attributes:true,attributeFilter:['open']});if(dialog.open)baselines.set(dialog,snapshot(dialog))}}
+  return {hasChanges(){return [...baselines].some(([dialog,baseline])=>dialog.open&&snapshot(dialog)!==baseline)}}
+}
 (() => {
   const $=id=>document.getElementById(id)
   let current=null, dirty=false, copyMode=false, store, onboarding,guideCreation=false,editGeneration=0
@@ -1422,6 +1438,7 @@ function createDraftFirstCampaignGuide({getRecord,isDirty,getGeneration,workspac
   const locationPanel=createDraftLocationPanel({getDefinition:()=>current.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},message,audioLibrary})
   const bestiaryPanel=createDraftBestiaryPanel({getDefinition:()=>current.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},message,onAbilities:id=>abilityPanel.open(id,'enemy')})
   const workspace=createDraftGmWorkspace({animationWorkshop,onPreviewAbility:(...args)=>abilityPanel.previewFor(...args),getDraftId:()=>current?.draftId,getDefinition:()=>current?.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},onCreateMap:groupId=>locationPanel.create(groupId),onEditMap:place=>locationPanel.edit(place),onSave:()=>{if(!$('title').value.trim()){workspace.showTab('campaign');$('title').focus();throw Error('Donnez un titre à la campagne avant de l’enregistrer.');}$('editor').requestSubmit()},message,audioLibrary})
+  const pendingEdits=createDraftPendingEdits()
   function mark(value) { editGeneration++;dirty=value; $('state').textContent=value?'Modifications non enregistrées':'Brouillon enregistré localement — dans ce navigateur'; $('delete').disabled=!current?.revision;$('selectedCampaignState').textContent=$('state').textContent;onboarding?.refresh() }
   function definition() {return createCampaignDefinition({...current.definition,title:$('title').value.trim(),description:$('description').value})}
   function open(record) {
@@ -1479,11 +1496,11 @@ function createDraftFirstCampaignGuide({getRecord,isDirty,getGeneration,workspac
   $('import').addEventListener('click',()=>{if(discard())$('file').click()})
   $('file').addEventListener('change',guard(async()=>{
     const file=$('file').files[0];$('file').value='';if(!file)return
-    if(file.size>8*1024*1024)throw Error('Fichier trop volumineux (8 Mo maximum).')
+    if(file.size>CAMPAIGN_DRAFT_MAX_BYTES)throw Error('Fichier trop volumineux (8 Mo maximum).')
     const imported=importCampaignDraft(await file.text());if(!discard())return
     open({draftId:uuid(),revision:0,definition:imported})
   }))
-  window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}})
+  window.addEventListener('beforeunload',event=>{if(dirty||pendingEdits.hasChanges()){event.preventDefault();event.returnValue=''}})
   window.addEventListener('storage',event=>{if(event.key?.startsWith('rpg-campaign-editor:v1:draft:')){refresh();message('La bibliothèque a changé dans un autre onglet. Rouvrez le brouillon avant de le modifier ; exportez d’abord vos changements.')}})
   onboarding=createDraftFirstCampaignGuide({getRecord:()=>current,isDirty:()=>dirty,getGeneration:()=>editGeneration,workspace,onCreate:()=>create(false,true),message})
   refresh()

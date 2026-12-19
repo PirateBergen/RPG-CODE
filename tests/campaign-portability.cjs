@@ -1,5 +1,6 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict'),{combatSandbox}=require('./combat-simulation.cjs'),engine=require('./combat.cjs');
 const base=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(base,file),'utf8'),copy=value=>JSON.parse(JSON.stringify(value)),ctx=combatSandbox();
+for(const sample of ['ASCII','Été à Niflheim','🪰','\ud800','\udc00','a\ud800b'])assert.equal(ctx.campaignDraftUtf8Bytes(sample),Buffer.byteLength(sample),'taille UTF-8');
 const baseline=JSON.parse(read('reports/campaign-characters-baseline-2026-11-26.json'));
 assert.deepEqual(copy(vm.runInContext('({playerBaseStats,playerMainStat})',ctx)),baseline.stats);
 for(const sample of baseline.progression)assert.deepEqual(copy(ctx.getPlayerStatsAtLevel(sample.id,sample.level)),sample.stats);
@@ -13,3 +14,12 @@ const neutral=vm.createContext({ACTIVE_CAMPAIGN:other});vm.runInContext(read('sr
 neutral.root.combat.turnState={phase:'active',order:[{id:'aube'},{id:'renard'},{id:'nuit'}],participants:[{id:'aube'},{id:'renard'},{id:'nuit'}],rolls:{aube:5,renard:12,nuit:8},currentActorId:'renard'};neutral.normalizeCombatTurns(neutral.root);assert.equal(neutral.root.combat.turnState.currentActorId,'aube');assert.equal(neutral.root.combat.turnState.rolls.renard,undefined);assert.deepEqual(copy(neutral.root.combat.turnState.order.map(p=>p.id)),['aube','nuit']);
 for(const change of [d=>d.characters[0].id='mob',d=>d.characters[0].stats.hp=-1,d=>d.characters[0].mainStat='inconnue']){const bad=copy(other);change(bad);assert.throws(()=>ctx.createCampaignDefinition(bad))}
 console.log('OK Statistiques, progression et initiative historiques identiques ; autre duo héros/compagnon fonctionnel ; brouillons aller-retour sans progression, comptes ou inventaire privé.');
+
+// A file accepted for export must fit the same byte limit at import.
+const unicodeBase={schemaVersion:1,id:'audit-size',title:'Taille accentuée',characters:[{id:'hero',name:'Héros',kind:'hero',portrait:'images/draft-hero.svg',stats:{force:10,charme:10,perspi:10,chance:10,defense:10,hp:100,poids:100},mainStat:'force'}]};
+function illustrated(size){return {...unicodeBase,locations:Array.from({length:7},(_,i)=>({id:'lieu-'+i,name:'Lieu '+i,type:'other',description:'é'.repeat(5000),gmNotes:'é'.repeat(5000),background:'data:image/jpeg;base64,/9j/'+ 'A'.repeat(size)}))}}
+const accepted=ctx.exportCampaignDraft(illustrated(1170000));assert(Buffer.byteLength(accepted)<=8*1024*1024);assert.deepEqual(copy(ctx.importCampaignDraft(accepted)),copy(ctx.createCampaignDefinition(illustrated(1170000))));
+assert.throws(()=>ctx.exportCampaignDraft(illustrated(1180000)),/8 Mo/);
+const oldPacket=JSON.stringify({format:'rpg-campaign-draft',version:1,media:'references-and-images',definition:ctx.createCampaignDefinition(illustrated(1180000))},null,2);assert(oldPacket.length<8*1024*1024);assert(Buffer.byteLength(oldPacket)>8*1024*1024);assert.throws(()=>ctx.importCampaignDraft(oldPacket),/8 Mo/);
+const normal=ctx.exportCampaignDraft(unicodeBase),limit=8*1024*1024;assert.doesNotThrow(()=>ctx.importCampaignDraft(normal+' '.repeat(limit-Buffer.byteLength(normal))));assert.throws(()=>ctx.importCampaignDraft(normal+' '.repeat(limit-Buffer.byteLength(normal)+1)),/8 Mo/);
+console.log('OK tailles UTF-8 : accents, emojis, limites en octets et export réimportable.');

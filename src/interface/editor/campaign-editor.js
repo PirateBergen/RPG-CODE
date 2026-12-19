@@ -13,6 +13,7 @@
   const locationPanel=createDraftLocationPanel({getDefinition:()=>current.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},message,audioLibrary})
   const bestiaryPanel=createDraftBestiaryPanel({getDefinition:()=>current.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},message,onAbilities:id=>abilityPanel.open(id,'enemy')})
   const workspace=createDraftGmWorkspace({animationWorkshop,onPreviewAbility:(...args)=>abilityPanel.previewFor(...args),getDraftId:()=>current?.draftId,getDefinition:()=>current?.definition,replaceDefinition:value=>{current={...current,definition:value}},changed:()=>{mark(true);summary()},onCreateMap:groupId=>locationPanel.create(groupId),onEditMap:place=>locationPanel.edit(place),onSave:()=>{if(!$('title').value.trim()){workspace.showTab('campaign');$('title').focus();throw Error('Donnez un titre à la campagne avant de l’enregistrer.');}$('editor').requestSubmit()},message,audioLibrary})
+  const pendingEdits=createDraftPendingEdits()
   function mark(value) { editGeneration++;dirty=value; $('state').textContent=value?'Modifications non enregistrées':'Brouillon enregistré localement — dans ce navigateur'; $('delete').disabled=!current?.revision;$('selectedCampaignState').textContent=$('state').textContent;onboarding?.refresh() }
   function definition() {return createCampaignDefinition({...current.definition,title:$('title').value.trim(),description:$('description').value})}
   function open(record) {
@@ -70,11 +71,11 @@
   $('import').addEventListener('click',()=>{if(discard())$('file').click()})
   $('file').addEventListener('change',guard(async()=>{
     const file=$('file').files[0];$('file').value='';if(!file)return
-    if(file.size>8*1024*1024)throw Error('Fichier trop volumineux (8 Mo maximum).')
+    if(file.size>CAMPAIGN_DRAFT_MAX_BYTES)throw Error('Fichier trop volumineux (8 Mo maximum).')
     const imported=importCampaignDraft(await file.text());if(!discard())return
     open({draftId:uuid(),revision:0,definition:imported})
   }))
-  window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}})
+  window.addEventListener('beforeunload',event=>{if(dirty||pendingEdits.hasChanges()){event.preventDefault();event.returnValue=''}})
   window.addEventListener('storage',event=>{if(event.key?.startsWith('rpg-campaign-editor:v1:draft:')){refresh();message('La bibliothèque a changé dans un autre onglet. Rouvrez le brouillon avant de le modifier ; exportez d’abord vos changements.')}})
   onboarding=createDraftFirstCampaignGuide({getRecord:()=>current,isDirty:()=>dirty,getGeneration:()=>editGeneration,workspace,onCreate:()=>create(false,true),message})
   refresh()

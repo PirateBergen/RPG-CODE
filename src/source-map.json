@@ -379,7 +379,7 @@
       "interface/editor/combat-scenes.js",
       "interface/editor/gm-workspace.js",
       "interface/editor/audio-library.js",
-      "interface/editor/discovery-demo.js",
+      "interface/editor/starter-ability.js",
       "interface/editor/first-campaign-guide.js",
       "interface/editor/campaign-editor.js"
     ],

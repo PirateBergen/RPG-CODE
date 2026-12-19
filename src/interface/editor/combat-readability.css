@@ -24,5 +24,3 @@
 #playPreviewDrawer[data-combat=true] .trial-actor-heading{flex-wrap:nowrap;text-align:left}
 #playPreviewDrawer[data-combat=true] .trial-actor-heading h4{display:none}
 #playPreviewDrawer[data-combat=true] .trial-actor-heading p{flex:1 1 auto;font-size:12px;line-height:1.4}
-#campaignPlayPreview:has(#playPreviewNpc:not([hidden])) #demoPlayHelp,#campaignPlayPreview.trial-combat-visible #demoPlayHelp{display:none}
-#demoPlayHelp{font-family:Cinzel,serif;background:radial-gradient(circle at 50% 0%,#bf964326,transparent 26%),linear-gradient(#14120ef7,#080a0cfc);border-color:#b7915099;color:#f0e8c8}

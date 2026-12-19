@@ -76,6 +76,6 @@
   }))
   window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}})
   window.addEventListener('storage',event=>{if(event.key?.startsWith('rpg-campaign-editor:v1:draft:')){refresh();message('La bibliothèque a changé dans un autre onglet. Rouvrez le brouillon avant de le modifier ; exportez d’abord vos changements.')}})
-  onboarding=createDraftFirstCampaignGuide({getRecord:()=>current,isDirty:()=>dirty,getGeneration:()=>editGeneration,workspace,onCreate:()=>create(false,true),onDemo:async()=>{if(!discard())return;const token=editGeneration;message('Préparation de la démonstration…');const demo=await createDraftDiscoveryDemo('demo-decouverte-'+uuid());if(token!==editGeneration)throw Error('La campagne a changé pendant la préparation. Relancez la démonstration.');open({draftId:uuid(),revision:0,definition:demo});onboarding.start(current,'demo');message('Démonstration indépendante : explorez librement. Enregistrez-la seulement si vous souhaitez en garder une copie.')},message})
+  onboarding=createDraftFirstCampaignGuide({getRecord:()=>current,isDirty:()=>dirty,getGeneration:()=>editGeneration,workspace,onCreate:()=>create(false,true),message})
   refresh()
 })()

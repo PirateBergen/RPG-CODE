@@ -16,6 +16,7 @@
       "engine/campaigns/audio-library.js",
       "engine/campaigns/named-statuses.js",
       "engine/campaigns/combat-scenes.js",
+      "engine/campaigns/rewards.js",
       "engine/campaigns/gm-actions.js",
       "engine/campaigns/gm-action-rules.js",
       "engine/campaigns/trial-combat.js",
@@ -343,6 +344,7 @@
       "presentation/draft-combat-feedback.js",
       "presentation/draft-combat-turn.js",
       "presentation/draft-character-appearance.js",
+      "presentation/draft-rewards.js",
       "interface/editor/character-profile.js",
       "presentation/image-motion.js",
       "interface/editor/animation-workshop.js",
@@ -360,6 +362,7 @@
       "interface/editor/npcs.js",
       "interface/editor/gm-action-state-view.js",
       "interface/editor/gm-action-trial.js",
+      "interface/editor/reward-fields.js",
       "interface/editor/gm-action-fields.js",
       "interface/editor/gm-action-player.js",
       "interface/editor/gm-actions.js",
@@ -388,7 +391,8 @@
       "presentation/styles/draft-map-transition.css",
       "presentation/styles/draft-combat-feedback.css",
       "presentation/styles/draft-combat-turn.css",
-      "presentation/styles/draft-character-appearance.css"
+      "presentation/styles/draft-character-appearance.css",
+      "presentation/styles/draft-rewards.css"
     ]
   }
 }

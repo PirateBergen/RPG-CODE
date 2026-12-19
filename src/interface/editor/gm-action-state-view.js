@@ -1,7 +1,7 @@
 // Read-only rendering shared by simulations and local trial sessions.
 function renderDraftActionState(parent,definition,state){
   parent.replaceChildren();const heroes=document.createElement('div');heroes.className='gm-rule-health-list'
-  for(const actor of definition.characters){const health=state.characters[actor.id];if(!health)continue;const row=document.createElement('p');row.dataset.actorId=actor.id;row.textContent=actor.name+' : '+health.hp+' / '+health.maxHP+' PV';renderDraftActorStatuses(row,health);heroes.append(row)}parent.append(heroes)
+  for(const actor of definition.characters){const health=state.characters[actor.id];if(!health)continue;const row=document.createElement('p');row.dataset.actorId=actor.id;row.textContent=actor.name+' : '+health.hp+' / '+health.maxHP+' PV';renderDraftActorStatuses(row,health);renderDraftRewardProgress(row,health.progress);heroes.append(row)}parent.append(heroes)
   const combat=document.createElement('p');combat.className='gm-rule-combat-state';combat.textContent=state.combat?.active?'Combat en cours · '+state.combat.enemies.length+' ennemi(s)':'Aucun combat en cours';parent.append(combat)
   if(state.combat?.active){const list=document.createElement('ul');list.className='gm-rule-enemies';for(const enemy of state.combat.enemies){const item=document.createElement('li');item.dataset.enemyId=enemy.id;item.textContent=enemy.name+' · '+DRAFT_ENEMY_VARIANTS[enemy.variant].label+' · niveau '+enemy.level+' · '+enemy.hp+' / '+enemy.maxHP+' PV';renderDraftActorStatuses(item,enemy);list.append(item)}parent.append(list)}
 }

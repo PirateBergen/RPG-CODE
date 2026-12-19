@@ -348,7 +348,28 @@ function createCampaignCombatScenes(input,definition){
     return result
   })
 }
-const CAMPAIGN_GM_STEP_KINDS=['text','npc','image','sound','effect','clear','health','combat','status','imageMotion']
+// Reward commands for temporary authoring sessions, independent of live campaign data.
+function campaignRewardLevel(xp){return Math.min(1000,Math.floor((1+Math.sqrt(1+xp*.4))/2))}
+function campaignRewardBar(xp){const level=campaignRewardLevel(xp),start=10*level*(level-1),end=10*level*(level+1);return {level,start,end,percent:level===1000?100:Math.max(0,Math.min(100,(xp-start)/(end-start)*100))}}
+function createCampaignRewardStep(step,definition){
+  if(!['allHeroes','selected'].includes(step.target)||!Array.isArray(step.characterIds)||new Set(step.characterIds).size!==step.characterIds.length||step.characterIds.some(id=>!definition.characters.some(actor=>actor.id===id))||(step.target==='selected'&&!step.characterIds.length))throw Error('Choisissez les personnages qui recevront la récompense.')
+  for(const key of ['xp','gold'])if(!Number.isSafeInteger(step[key])||step[key]<0||step[key]>1000000)throw Error('XP et or : nombres entiers de 0 à 1 000 000.')
+  if(typeof step.itemName!=='string'||step.itemName.length>120||typeof step.text!=='string'||step.text.length>1000)throw Error('Nom d’objet ou message de récompense trop long.')
+  const itemName=step.itemName.trim(),quantity=itemName?step.quantity:0;if(itemName&&(!Number.isSafeInteger(quantity)||quantity<1||quantity>10000))throw Error('Quantité d’objets : de 1 à 10 000.')
+  if(!step.xp&&!step.gold&&!itemName)throw Error('Ajoutez de l’XP, de l’or ou un objet à la récompense.')
+  if(step.image!==undefined&&step.image!==''&&(typeof step.image!=='string'||step.image.length>600000||!/^data:image\/(?:jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]*={0,2}$/.test(step.image)))throw Error('Illustration de récompense invalide.')
+  return {xp:step.xp,gold:step.gold,itemName,quantity,text:step.text,target:step.target,characterIds:step.target==='selected'?[...step.characterIds]:[],...(step.image?{image:step.image}:{})}
+}
+function applyCampaignReward(definition,state,step,changes){
+  const targets=definition.characters.filter(actor=>step.target==='allHeroes'?actor.kind==='hero':step.characterIds.includes(actor.id));if(!targets.length)throw Error('Aucun personnage ne peut recevoir cette récompense.')
+  for(const target of targets){const actor=state.characters[target.id],progress=copyCampaignContent(actor.progress || {xp:0,gold:0,items:[]}),before={xp:progress.xp,gold:progress.gold,level:campaignRewardLevel(progress.xp)}
+    if(!Number.isSafeInteger(progress.xp)||progress.xp<0||!Number.isSafeInteger(progress.gold)||progress.gold<0||!Array.isArray(progress.items))throw Error('Progression d’essai invalide.')
+    progress.xp+=step.xp;progress.gold+=step.gold;if(progress.xp>9990000||!Number.isSafeInteger(progress.gold)||progress.gold>1000000000)throw Error('Limite de progression de l’essai atteinte (niveau 1 000, or 1 milliard).')
+    if(step.itemName){const item=progress.items.find(item=>item.name.normalize('NFC').toLocaleLowerCase('fr')===step.itemName.normalize('NFC').toLocaleLowerCase('fr'));if(item){if(!Number.isSafeInteger(item.quantity+step.quantity)||item.quantity+step.quantity>1000000)throw Error('Quantité totale de cet objet trop élevée.');item.quantity+=step.quantity}else{if(progress.items.length>=100)throw Error('100 objets différents maximum dans cet essai.');progress.items.push({name:step.itemName,quantity:step.quantity})}}
+    actor.progress=progress;changes.push({kind:'reward',id:target.id,name:target.name,xp:step.xp,gold:step.gold,itemName:step.itemName,quantity:step.quantity,before,after:{xp:progress.xp,gold:progress.gold,level:campaignRewardLevel(progress.xp)}})
+  }
+}
+const CAMPAIGN_GM_STEP_KINDS=['text','npc','image','sound','effect','clear','health','combat','status','imageMotion','reward']
 const CAMPAIGN_GM_EFFECTS=['none','slash','projectile','fire','frost','lightning','heal','shield','smoke','swarm','beam','wave','explosion','mark']
 function createCampaignGmActions(input,definition){
   if(!Array.isArray(input)||input.length>100)throw Error('100 boutons MJ maximum par campagne.')
@@ -361,7 +382,7 @@ function createCampaignGmActions(input,definition){
     if(!Array.isArray(action.steps)||action.steps.length<1||action.steps.length>30)throw Error('Ajoutez de 1 à 30 étapes à votre bouton.')
     return {id:action.id,name:action.name.trim(),...(action.emoji!==undefined?{emoji:action.emoji.trim()}:{}),...(action.group!==undefined?{group:action.group.trim()}:{}),locationIds:[...action.locationIds],steps:action.steps.map(step=>{
       if(!step||!CAMPAIGN_GM_STEP_KINDS.includes(step.kind)||!['manual','auto'].includes(step.advance)||!Number.isFinite(step.delay)||step.delay<.2||step.delay>30)throw Error('Étape MJ invalide : délai de 0,2 à 30 secondes.')
-      const result={kind:step.kind,advance:['text','health','combat','status'].includes(step.kind)?'manual':step.advance,delay:step.delay}
+      const result={kind:step.kind,advance:['text','health','combat','status','reward'].includes(step.kind)?'manual':step.advance,delay:step.delay}
       if(step.kind==='imageMotion')result.animation=createCampaignImageAnimation(step.animation)
       if(step.kind==='text'){if(typeof step.text!=='string'||!step.text.trim()||step.text.length>5000)throw Error('Écrivez le texte de votre étape (5 000 caractères maximum).');result.text=step.text}
       if(step.kind==='npc'){if(!definition.npcs?.some(npc=>npc.id===step.npcId))throw Error('Un bouton MJ utilise un PNJ introuvable. Modifiez son étape avant de retirer le PNJ.');result.npcId=step.npcId}
@@ -378,6 +399,7 @@ function createCampaignGmActions(input,definition){
         if(!Array.isArray(step.enemies)||!step.enemies.length||step.enemies.length>20)throw Error('Ajoutez au moins un ennemi à la rencontre (20 maximum).')
         let total=0;result.enemies=step.enemies.map(entry=>{const enemy=definition.bestiary?.find(item=>item.id===entry.enemyId);if(!enemy)throw Error('Un bouton utilise un ennemi introuvable. Modifiez sa rencontre avant de retirer cet ennemi.');resolveDraftEnemy(enemy,entry.variant,entry.level);if(!Number.isSafeInteger(entry.count)||entry.count<1||entry.count>20)throw Error('Nombre d’ennemis invalide (1 à 20).');total+=entry.count;return {enemyId:entry.enemyId,variant:entry.variant,level:entry.level,count:entry.count}});if(total>20)throw Error('20 ennemis maximum par rencontre.')
       }
+      if(step.kind==='reward')Object.assign(result,createCampaignRewardStep(step,definition))
       if(step.kind==='status')Object.assign(result,createCampaignStatusStep(step,definition))
       return result
     })}
@@ -390,7 +412,7 @@ function applyCampaignGameplayStep(definition,input,step,eventId){
   if(typeof eventId!=='string'||!eventId||eventId.length>200)throw Error('Identifiant d’exécution invalide.')
   if(input.applied.includes(eventId))return {state:input,changes:[],duplicate:true}
   const checked=createCampaignGmActions([{id:'event-command',name:'Commande',locationIds:[],steps:[step]}],definition)[0].steps[0]
-  if(!['health','combat','status'].includes(checked.kind))throw Error('Cette étape ne modifie pas le jeu.')
+  if(!['health','combat','status','reward'].includes(checked.kind))throw Error('Cette étape ne modifie pas le jeu.')
   const state=copyCampaignContent(reconcileCampaignActionSession(definition,input)),changes=[]
   if(checked.kind==='combat'){
     if(state.combat?.active)throw Error('Un combat est déjà en cours. Terminez-le avant de déclencher une nouvelle rencontre.')
@@ -398,7 +420,7 @@ function applyCampaignGameplayStep(definition,input,step,eventId){
     if(!participants.some(id=>definition.characters.find(actor=>actor.id===id).kind==='hero'))throw Error('Aucun héros ne peut commencer ce combat : leurs PV sont à zéro.')
     const enemies=[];for(const entry of checked.enemies){const base=definition.bestiary.find(enemy=>enemy.id===entry.enemyId),resolved=resolveDraftEnemy(base,entry.variant,entry.level);for(let i=0;i<entry.count;i++)enemies.push({id:eventId+'-enemy-'+enemies.length,enemyId:base.id,name:base.name,variant:entry.variant,level:entry.level,hp:resolved.stats.hp,maxHP:resolved.stats.hp,baseMaxHP:resolved.stats.hp,baseStats:resolved.stats,statuses:[],stats:resolved.stats,abilities:resolved.abilities})}
     state.combat={active:true,participants,enemies,...(checked.sceneId?{sceneId:checked.sceneId}:{})};changes.push({kind:'combat',count:enemies.length})
-  }else{
+  }else if(checked.kind==='reward'){applyCampaignReward(definition,state,checked,changes)}else{
     let targets;if(checked.target==='allEnemies'){if(!state.combat?.active||!state.combat.enemies.length)throw Error('Aucun ennemi en combat à cibler.');targets=state.combat.enemies.map(enemy=>({actor:enemy,id:enemy.id,name:enemy.name}))}
     else targets=definition.characters.filter(actor=>checked.target==='allHeroes'?actor.kind==='hero':checked.characterIds.includes(actor.id)).map(actor=>({actor:state.characters[actor.id],id:actor.id,name:actor.name}))
     for(const target of targets){if(checked.kind==='status'){const updated=applyCampaignStatusToActor(target.actor,checked);if(checked.target==='allEnemies'){const index=state.combat.enemies.findIndex(actor=>actor.id===target.id);state.combat.enemies[index]=updated}else state.characters[target.id]=updated;changes.push({kind:'status',name:target.name,label:checked.label,operation:checked.operation});continue}const before=target.actor.hp,amount=checked.unit==='percentMax'?Math.round(target.actor.maxHP*checked.amount)/100:checked.amount;target.actor.hp=Math.round(Math.max(0,Math.min(target.actor.maxHP,before+(checked.operation==='heal'?amount:-amount)))*100)/100;changes.push({kind:'health',id:target.id,name:target.name,before,after:target.actor.hp,maxHP:target.actor.maxHP})}

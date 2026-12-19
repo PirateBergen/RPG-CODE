@@ -348,9 +348,44 @@ function createCampaignCombatScenes(input,definition){
     return result
   })
 }
+// Opt-in progression for authored campaigns; historical definitions remain unchanged.
+const DRAFT_PROGRESSION_STATS=['force','charme','perspi','chance','defense']
+function defaultDraftProgression(){return {mode:'prophecy',every:1,all:1,main:2,hp:8,xpStep:20,matchEnemies:true,levels:[]}}
+function createCampaignProgression(value){
+  if(!value||!['prophecy','points','percent','custom'].includes(value.mode))throw Error('Choisissez un modèle de progression.')
+  const result={...defaultDraftProgression(),...value};for(const [key,min,max]of [['every',1,1000],['all',0,10000],['main',0,10000],['hp',0,10000],['xpStep',1,1000000]])if(!Number.isSafeInteger(result[key])||result[key]<min||result[key]>max||(result.mode==='percent'&&['all','main','hp'].includes(key)&&result[key]>100))throw Error('Réglage de progression invalide : '+key)
+  if(typeof result.matchEnemies!=='boolean'||!Array.isArray(result.levels)||result.levels.length>999)throw Error('Progression des ennemis ou liste des niveaux invalide.')
+  const used=new Set();result.levels=result.levels.map(row=>{if(!Number.isSafeInteger(row.level)||row.level<2||row.level>1000||used.has(row.level))throw Error('Niveau personnalisé invalide ou dupliqué.');used.add(row.level);for(const key of ['xp','hp',...DRAFT_PROGRESSION_STATS])if(!Number.isSafeInteger(row[key])||row[key]<(key==='xp'?1:0)||row[key]>1000000)throw Error('Gains de niveau personnalisés invalides.');return Object.fromEntries(['level','xp','hp',...DRAFT_PROGRESSION_STATS].map(key=>[key,row[key]]))}).sort((a,b)=>a.level-b.level)
+  return Object.fromEntries(['mode','every','all','main','hp','xpStep','matchEnemies','levels'].map(key=>[key,result[key]]))
+}
+function draftXpAtLevel(definition,level){const rules=definition.progression;if(!rules)return 10*level*(level-1);const rows=new Map(rules.levels.map(row=>[row.level,row]));let xp=0;for(let at=2;at<=level;at++)xp+=rules.mode==='custom'&&rows.has(at)?rows.get(at).xp:rules.xpStep*(at-1);return xp}
+function draftLevelAtXp(definition,xp){if(!definition.progression)return Math.min(1000,Math.floor((1+Math.sqrt(1+xp*.4))/2));if(definition.progression.mode!=='custom')return Math.min(1000,Math.floor((1+Math.sqrt(1+8*xp/definition.progression.xpStep))/2));let low=1,high=1000;while(low<high){const mid=Math.ceil((low+high)/2);if(draftXpAtLevel(definition,mid)<=xp)low=mid;else high=mid-1}return low}
+function draftUsesHeroProgression(definition){return !!definition.progression||definition.characters.some(actor=>actor.progression)}
+function draftCharacterLevel(definition,character,state){return state?.progress?draftLevelAtXp(definition,state.progress.xp):character.startingLevel || 1}
+function draftCharacterStatsAtLevel(definition,character,level){
+  const base=character.stats || {force:10,charme:10,perspi:10,chance:10,defense:10,hp:100,poids:100},rules=character.progression || definition.progression;if(!rules)return {...base}
+  let stats={...base};const main=character.mainStat || 'force',rows=new Map(rules.levels.map(row=>[row.level,row]))
+  if(rules.mode==='prophecy'){const resolved=getPlayerStatsAtLevel(character.id,level,{base,main});return {...resolved,poids:base.poids+20*Math.floor(level/8)}}
+  if(rules.mode==='custom'){for(let at=2;at<=level;at++){const row=rows.get(at);if(row)for(const key of ['hp',...DRAFT_PROGRESSION_STATS])stats[key]+=row[key]}}
+  else{const steps=Math.floor((level-1)/rules.every);for(const key of DRAFT_PROGRESSION_STATS){const gain=rules.all+(key===main?rules.main:0);stats[key]=base[key]+(rules.mode==='percent'?base[key]*gain/100:gain)*steps}stats.hp=base.hp+(rules.mode==='percent'?base.hp*rules.hp/100:rules.hp)*steps}
+  stats.poids=base.poids+20*Math.floor(level/8);return Object.fromEntries(Object.entries(stats).map(([key,value])=>[key,Math.min(1000000000,Math.max(key==='hp'?1:0,Math.round(value)))]))
+}
+function draftProgressionActor(definition,character,input,level=draftCharacterLevel(definition,character,input)){
+  if(!definition.progression&&!character.progression)return input;const stats=draftCharacterStatsAtLevel(definition,character,level),beforeMax=input.maxHP,beforeHP=input.hp,next=recalculateCampaignStatusActor({...input,baseMaxHP:stats.hp,baseStats:stats});next.hp=beforeHP===0?0:Math.round(Math.max(0,next.maxHP-Math.max(0,beforeMax-beforeHP))*100)/100;return next
+}
+function draftPartyLevel(definition,state){const heroes=definition.characters.filter(actor=>actor.kind==='hero'&&state.characters[actor.id]?.hp>0);return Math.max(1,Math.round(heroes.reduce((sum,actor)=>sum+draftCharacterLevel(definition,actor,state.characters[actor.id]),0)/(heroes.length || 1)))}
+const DRAFT_ENEMY_LEVEL_OFFSETS={weak:0,medium:1,high:3,boss:3,worldBoss:6}
+function draftSuggestedEnemyLevel(definition,state,enemy,variant){return definition.progression?.matchEnemies?Math.max(enemy.baseLevel,Math.min(1000,draftPartyLevel(definition,state)+DRAFT_ENEMY_LEVEL_OFFSETS[variant])):enemy.baseLevel}
+function draftMatchedEnemy(definition,enemy,variant,level){
+  if(!definition.progression?.matchEnemies)return resolveDraftEnemy(enemy,variant,level)
+  if(!Number.isSafeInteger(level)||level<enemy.baseLevel||level>1000)throw Error('Choisissez un niveau entre le niveau de référence et 1 000.')
+  const heroes=definition.characters.filter(actor=>actor.kind==='hero'),mean=(at,kind)=>heroes.reduce((sum,actor)=>{const stats=draftCharacterStatsAtLevel(definition,actor,at);if(kind==='hp')return sum+stats.hp;const abilities=(actor.abilities || []).filter(a=>a.kind==='normal'&&a.type==='damage');return sum+(abilities.length?abilities.reduce((power,original)=>{const ability=resolveCampaignAbilityLevel(original,at);return power+(ability.powerMin+ability.powerMax)/2+(stats[ability.stat] || 0)/5},0)/abilities.length:8+(stats[actor.mainStat || 'force'] || 0)/5)},0)/(heroes.length || 1)
+  const hpRatio=mean(level,'hp')/Math.max(1,mean(enemy.baseLevel,'hp')),powerRatio=mean(level,'power')/Math.max(1,mean(enemy.baseLevel,'power')),base=resolveDraftEnemy(enemy,variant,enemy.baseLevel),stats=Object.fromEntries(Object.entries(base.stats).map(([key,value])=>[key,Math.min(1000000000,Math.round(value*(key==='hp'?powerRatio:hpRatio)*100)/100)]))
+  const abilities=base.abilities.map(original=>{const {growth,progression,...ability}=resolveCampaignAbilityLevel(original,level);return {...ability,powerMin:Math.min(1000000,Math.round(ability.powerMin*hpRatio)),powerMax:Math.min(1000000,Math.round(ability.powerMax*hpRatio))}});return {...base,stats,abilities}
+}
 // Reward commands for temporary authoring sessions, independent of live campaign data.
-function campaignRewardLevel(xp){return Math.min(1000,Math.floor((1+Math.sqrt(1+xp*.4))/2))}
-function campaignRewardBar(xp){const level=campaignRewardLevel(xp),start=10*level*(level-1),end=10*level*(level+1);return {level,start,end,percent:level===1000?100:Math.max(0,Math.min(100,(xp-start)/(end-start)*100))}}
+function campaignRewardLevel(xp,definition){if(definition?.progression)return draftLevelAtXp(definition,xp);return Math.min(1000,Math.floor((1+Math.sqrt(1+xp*.4))/2))}
+function campaignRewardBar(xp,definition){const level=campaignRewardLevel(xp,definition),start=definition?draftXpAtLevel(definition,level):10*level*(level-1),end=definition?draftXpAtLevel(definition,level+1):10*level*(level+1);return {level,start,end,percent:level===1000?100:Math.max(0,Math.min(100,(xp-start)/(end-start)*100))}}
 function createCampaignRewardStep(step,definition){
   if(!['allHeroes','selected'].includes(step.target)||!Array.isArray(step.characterIds)||new Set(step.characterIds).size!==step.characterIds.length||step.characterIds.some(id=>!definition.characters.some(actor=>actor.id===id))||(step.target==='selected'&&!step.characterIds.length))throw Error('Choisissez les personnages qui recevront la récompense.')
   for(const key of ['xp','gold'])if(!Number.isSafeInteger(step[key])||step[key]<0||step[key]>1000000)throw Error('XP et or : nombres entiers de 0 à 1 000 000.')
@@ -362,11 +397,11 @@ function createCampaignRewardStep(step,definition){
 }
 function applyCampaignReward(definition,state,step,changes){
   const targets=definition.characters.filter(actor=>step.target==='allHeroes'?actor.kind==='hero':step.characterIds.includes(actor.id));if(!targets.length)throw Error('Aucun personnage ne peut recevoir cette récompense.')
-  for(const target of targets){const actor=state.characters[target.id],progress=copyCampaignContent(actor.progress || {xp:0,gold:0,items:[]}),before={xp:progress.xp,gold:progress.gold,level:campaignRewardLevel(progress.xp)}
+  for(const target of targets){const actor=state.characters[target.id],progress=copyCampaignContent(actor.progress || {xp:draftXpAtLevel(definition,target.startingLevel || 1),gold:0,items:[]}),before={xp:progress.xp,gold:progress.gold,level:campaignRewardLevel(progress.xp,definition)}
     if(!Number.isSafeInteger(progress.xp)||progress.xp<0||!Number.isSafeInteger(progress.gold)||progress.gold<0||!Array.isArray(progress.items))throw Error('Progression d’essai invalide.')
-    progress.xp+=step.xp;progress.gold+=step.gold;if(progress.xp>9990000||!Number.isSafeInteger(progress.gold)||progress.gold>1000000000)throw Error('Limite de progression de l’essai atteinte (niveau 1 000, or 1 milliard).')
+    progress.xp+=step.xp;progress.gold+=step.gold;if(progress.xp>draftXpAtLevel(definition,1000)||!Number.isSafeInteger(progress.gold)||progress.gold>1000000000)throw Error('Limite de progression de l’essai atteinte (niveau 1 000, or 1 milliard).')
     if(step.itemName){const item=progress.items.find(item=>item.name.normalize('NFC').toLocaleLowerCase('fr')===step.itemName.normalize('NFC').toLocaleLowerCase('fr'));if(item){if(!Number.isSafeInteger(item.quantity+step.quantity)||item.quantity+step.quantity>1000000)throw Error('Quantité totale de cet objet trop élevée.');item.quantity+=step.quantity}else{if(progress.items.length>=100)throw Error('100 objets différents maximum dans cet essai.');progress.items.push({name:step.itemName,quantity:step.quantity})}}
-    actor.progress=progress;changes.push({kind:'reward',id:target.id,name:target.name,xp:step.xp,gold:step.gold,itemName:step.itemName,quantity:step.quantity,before,after:{xp:progress.xp,gold:progress.gold,level:campaignRewardLevel(progress.xp)}})
+    actor.progress=progress;state.characters[target.id]=draftProgressionActor(definition,target,actor);changes.push({kind:'reward',id:target.id,name:target.name,xp:step.xp,gold:step.gold,itemName:step.itemName,quantity:step.quantity,before,after:{xp:progress.xp,gold:progress.gold,level:campaignRewardLevel(progress.xp,definition)}})
   }
 }
 const CAMPAIGN_GM_STEP_KINDS=['text','npc','image','sound','effect','clear','health','combat','status','imageMotion','reward']
@@ -397,7 +432,7 @@ function createCampaignGmActions(input,definition){
       if(step.kind==='combat'){
         if(step.sceneId!==undefined){if(!definition.combatScenes?.some(scene=>scene.id===step.sceneId))throw Error('Scène de combat introuvable. Modifiez la rencontre avant de retirer cette scène.');result.sceneId=step.sceneId}
         if(!Array.isArray(step.enemies)||!step.enemies.length||step.enemies.length>20)throw Error('Ajoutez au moins un ennemi à la rencontre (20 maximum).')
-        let total=0;result.enemies=step.enemies.map(entry=>{const enemy=definition.bestiary?.find(item=>item.id===entry.enemyId);if(!enemy)throw Error('Un bouton utilise un ennemi introuvable. Modifiez sa rencontre avant de retirer cet ennemi.');resolveDraftEnemy(enemy,entry.variant,entry.level);if(!Number.isSafeInteger(entry.count)||entry.count<1||entry.count>20)throw Error('Nombre d’ennemis invalide (1 à 20).');total+=entry.count;return {enemyId:entry.enemyId,variant:entry.variant,level:entry.level,count:entry.count}});if(total>20)throw Error('20 ennemis maximum par rencontre.')
+        let total=0;result.enemies=step.enemies.map(entry=>{const enemy=definition.bestiary?.find(item=>item.id===entry.enemyId);if(!enemy)throw Error('Un bouton utilise un ennemi introuvable. Modifiez sa rencontre avant de retirer cet ennemi.');resolveDraftEnemy(enemy,entry.variant,entry.level);if(!Number.isSafeInteger(entry.count)||entry.count<1||entry.count>20)throw Error('Nombre d’ennemis invalide (1 à 20).');total+=entry.count;if(entry.autoLevel!==undefined&&typeof entry.autoLevel!=='boolean')throw Error('Mode de niveau invalide');return {enemyId:entry.enemyId,variant:entry.variant,level:entry.level,count:entry.count,...(entry.autoLevel!==undefined?{autoLevel:entry.autoLevel}:{})}});if(total>20)throw Error('20 ennemis maximum par rencontre.')
       }
       if(step.kind==='reward')Object.assign(result,createCampaignRewardStep(step,definition))
       if(step.kind==='status')Object.assign(result,createCampaignStatusStep(step,definition))
@@ -406,8 +441,8 @@ function createCampaignGmActions(input,definition){
   })
 }
 // Pure gameplay commands: caller owns the session and its persistence/permissions.
-function createCampaignActionSession(definition){return {characters:Object.fromEntries(definition.characters.map(actor=>{const maxHP=actor.stats?.hp || 100;return [actor.id,recalculateCampaignStatusActor({hp:maxHP,maxHP,baseMaxHP:maxHP,baseStats:actor.stats || {},statuses:[]})]})),combat:null,applied:[],round:0}}
-function reconcileCampaignActionSession(definition,state){const base=createCampaignActionSession(definition);return {...state,characters:Object.fromEntries(Object.entries(base.characters).map(([id,actor])=>{const previous=state.characters[id];if(!previous)return [id,actor];const updated=recalculateCampaignStatusActor({...previous,baseMaxHP:actor.baseMaxHP,baseStats:actor.baseStats});if((previous.baseMaxHP ?? previous.maxHP)!==actor.baseMaxHP)updated.hp=previous.hp===0?0:Math.max(0,updated.maxHP-Math.max(0,previous.maxHP-previous.hp));return [id,updated]}))}}
+function createCampaignActionSession(definition){return {characters:Object.fromEntries(definition.characters.map(actor=>{const maxHP=actor.stats?.hp || 100;return [actor.id,draftProgressionActor(definition,actor,recalculateCampaignStatusActor({hp:maxHP,maxHP,baseMaxHP:maxHP,baseStats:actor.stats || {},statuses:[]}))]})),combat:null,applied:[],round:0}}
+function reconcileCampaignActionSession(definition,state){const base=createCampaignActionSession(definition);return {...state,characters:Object.fromEntries(Object.entries(base.characters).map(([id,actor])=>{const previous=state.characters[id];if(!previous)return [id,actor];const character=definition.characters.find(c=>c.id===id);if(definition.progression||character.progression)return [id,draftProgressionActor(definition,character,previous,state.combat?.active&&state.combat.play?.manualHeroLevel?state.combat.play.heroLevel:undefined)];const updated=recalculateCampaignStatusActor({...previous,baseMaxHP:actor.baseMaxHP,baseStats:actor.baseStats});if((previous.baseMaxHP ?? previous.maxHP)!==actor.baseMaxHP)updated.hp=previous.hp===0?0:Math.max(0,updated.maxHP-Math.max(0,previous.maxHP-previous.hp));return [id,draftProgressionActor(definition,definition.characters.find(c=>c.id===id),updated,state.combat?.active&&state.combat.play?.manualHeroLevel?state.combat.play.heroLevel:undefined)]}))}}
 function applyCampaignGameplayStep(definition,input,step,eventId){
   if(typeof eventId!=='string'||!eventId||eventId.length>200)throw Error('Identifiant d’exécution invalide.')
   if(input.applied.includes(eventId))return {state:input,changes:[],duplicate:true}
@@ -418,7 +453,7 @@ function applyCampaignGameplayStep(definition,input,step,eventId){
     if(state.combat?.active)throw Error('Un combat est déjà en cours. Terminez-le avant de déclencher une nouvelle rencontre.')
     const participants=definition.characters.filter(actor=>state.characters[actor.id].hp>0).map(actor=>actor.id)
     if(!participants.some(id=>definition.characters.find(actor=>actor.id===id).kind==='hero'))throw Error('Aucun héros ne peut commencer ce combat : leurs PV sont à zéro.')
-    const enemies=[];for(const entry of checked.enemies){const base=definition.bestiary.find(enemy=>enemy.id===entry.enemyId),resolved=resolveDraftEnemy(base,entry.variant,entry.level);for(let i=0;i<entry.count;i++)enemies.push({id:eventId+'-enemy-'+enemies.length,enemyId:base.id,name:base.name,variant:entry.variant,level:entry.level,hp:resolved.stats.hp,maxHP:resolved.stats.hp,baseMaxHP:resolved.stats.hp,baseStats:resolved.stats,statuses:[],stats:resolved.stats,abilities:resolved.abilities})}
+    const enemies=[];for(const entry of checked.enemies){const base=definition.bestiary.find(enemy=>enemy.id===entry.enemyId),level=definition.progression?.matchEnemies&&entry.autoLevel?draftSuggestedEnemyLevel(definition,state,base,entry.variant):entry.level,resolved=draftMatchedEnemy(definition,base,entry.variant,level);for(let i=0;i<entry.count;i++)enemies.push({id:eventId+'-enemy-'+enemies.length,enemyId:base.id,name:base.name,variant:entry.variant,level,hp:resolved.stats.hp,maxHP:resolved.stats.hp,baseMaxHP:resolved.stats.hp,baseStats:resolved.stats,statuses:[],stats:resolved.stats,abilities:resolved.abilities})}
     state.combat={active:true,participants,enemies,...(checked.sceneId?{sceneId:checked.sceneId}:{})};changes.push({kind:'combat',count:enemies.length})
   }else if(checked.kind==='reward'){applyCampaignReward(definition,state,checked,changes)}else{
     let targets;if(checked.target==='allEnemies'){if(!state.combat?.active||!state.combat.enemies.length)throw Error('Aucun ennemi en combat à cibler.');targets=state.combat.enemies.map(enemy=>({actor:enemy,id:enemy.id,name:enemy.name}))}
@@ -430,7 +465,7 @@ function applyCampaignGameplayStep(definition,input,step,eventId){
 // Pure local-preview rules. No storage, historical combat globals or network calls.
 function campaignTrialFighters(definition,state){
   const combat=state.combat;if(!combat)return []
-  return [...definition.characters.filter(actor=>combat.participants.includes(actor.id)).map(actor=>({id:actor.id,name:actor.name,side:'heroes',level:combat.play?.heroLevel || 1,actor:state.characters[actor.id],abilities:actor.abilities || [],refId:actor.id})),...combat.enemies.map(actor=>({id:actor.id,name:actor.name,side:'enemies',level:actor.level,actor,abilities:actor.abilities || [],refId:actor.enemyId}))]
+  return [...definition.characters.filter(actor=>combat.participants.includes(actor.id)).map(actor=>({id:actor.id,name:actor.name,side:'heroes',level:draftUsesHeroProgression(definition)&&!combat.play?.manualHeroLevel?draftCharacterLevel(definition,actor,state.characters[actor.id]):combat.play?.heroLevel || 1,actor:state.characters[actor.id],abilities:actor.abilities || [],refId:actor.id})),...combat.enemies.map(actor=>({id:actor.id,name:actor.name,side:'enemies',level:actor.level,actor,abilities:actor.abilities || [],refId:actor.enemyId}))]
 }
 function campaignTrialLog(state,text,detail={}){const play=state.combat.play;play.log=[...play.log,{turn:play.turn,round:state.round,text,...detail}].slice(-100)}
 function campaignTrialOutcome(definition,state){
@@ -447,17 +482,19 @@ function refreshCampaignTrialCombat(definition,input){
   }
   return state
 }
-function startCampaignTrialCombat(definition,input,{heroLevel=1,rules=null}={},random=Math.random){
+function startCampaignTrialCombat(definition,input,{heroLevel,rules=null}={},random=Math.random){
   if(!input.combat?.active)throw Error('Déclenchez d’abord une rencontre dans le menu Mobs ou avec un bouton MJ.')
   if(input.combat.play)throw Error('Les tours de ce combat sont déjà lancés.')
+  const automatic=!!draftUsesHeroProgression(definition)&&heroLevel===undefined;if(heroLevel===undefined)heroLevel=automatic?draftPartyLevel(definition,input):1
   if(!Number.isSafeInteger(heroLevel)||heroLevel<1||heroLevel>1000)throw Error('Niveau des héros : de 1 à 1 000.')
   const state=copyCampaignContent(reconcileCampaignActionSession(definition,input));state.round=1
   const checked=rules?createCampaignCombatScenes([{id:'scene-rules',name:'Règles',kind:'normal',audioId:'',introduction:'',rules}],definition)[0].rules:null
-  const rolls={},fighters=campaignTrialFighters(definition,state).filter(f=>f.actor.hp>0).map(f=>({...f,level:f.side==='heroes'?heroLevel:f.level}))
+  if(draftUsesHeroProgression(definition)&&!automatic)for(const character of definition.characters)state.characters[character.id]=draftProgressionActor(definition,character,state.characters[character.id],heroLevel)
+  const rolls={},fighters=campaignTrialFighters(definition,state).filter(f=>f.actor.hp>0).map(f=>({...f,level:f.side==='heroes'&&!automatic?heroLevel:f.level}))
   if(checked?.initiative==='dice')for(const f of fighters){const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw Error('Jet d’initiative invalide.');const ratio=key=>Math.max(0,f.actor.stats?.[key] || 0)/(Math.max(0,f.actor.stats?.[key] || 0)+10+Math.min(99,f.level)),bonus=Math.min(4,Math.floor(4*ratio('perspi'))+Math.min(2,Math.floor(3*ratio('chance')))),natural=1+Math.floor(sample*12);rolls[f.id]={natural,bonus,total:natural+bonus}}
   const order=fighters.sort((a,b)=>checked?.initiative==='dice'?rolls[b.id].total-rolls[a.id].total:(b.actor.stats?.perspi || 0)-(a.actor.stats?.perspi || 0)).map(f=>f.id)
-  state.combat.play={heroLevel,order,index:0,turn:0,usage:{},log:[],outcome:null,...(checked?{rules:checked,rolls}:{})}
-  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+' (progression des attaques ; statistiques de la fiche conservées).',{kind:'setup'})
+  state.combat.play={heroLevel,...(draftUsesHeroProgression(definition)?{manualHeroLevel:!automatic}:{}),order,index:0,turn:0,usage:{},log:[],outcome:null,...(checked?{rules:checked,rolls}:{})}
+  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+(draftUsesHeroProgression(definition)?' (statistiques et capacités évolutives appliquées).':' (progression des attaques ; statistiques de la fiche conservées).'),{kind:'setup'})
   for(const fighter of fighters)if(rolls[fighter.id]){const r=rolls[fighter.id];campaignTrialLog(state,fighter.name+' · initiative D12 : '+r.natural+' + '+r.bonus+' = '+r.total,{roll:{kind:'initiative',actorId:fighter.id,name:fighter.name,side:fighter.side,dice:12,natural:r.natural,bonus:r.bonus,total:r.total}})}
   return refreshCampaignTrialCombat(definition,state)
 }
@@ -522,6 +559,7 @@ function createCampaignDefinition(input) {
   if (!Array.isArray(input.characters) || !input.characters.length) throw Error("Personnages de campagne absents")
   const ids = new Set()
   const locations={}
+  if(input.progression!==undefined)locations.progression=createCampaignProgression(input.progression)
   if(input.audioTracks!==undefined)locations.audioTracks=createCampaignAudioTracks(input.audioTracks)
   if(input.mapGroups!==undefined)locations.mapGroups=createCampaignMapGroups(input.mapGroups)
   if(input.locations!==undefined){
@@ -546,6 +584,8 @@ function createCampaignDefinition(input) {
     if (!["hero", "companion"].includes(character.kind)) throw Error("Type de personnage inconnu")
     if (typeof character.portrait !== "string" || /[:\\]/.test(character.portrait) || character.portrait.startsWith("/") || character.portrait.split("/").some(part => !part || part === "." || part === "..") || !/\.(png|jpe?g|webp|svg)$/i.test(character.portrait)) throw Error("Portrait de personnage invalide")
     const build={}
+    if(character.startingLevel!==undefined){if(!Number.isSafeInteger(character.startingLevel)||character.startingLevel<1||character.startingLevel>1000)throw Error("Niveau de départ invalide");build.startingLevel=character.startingLevel}
+    if(character.progression!==undefined)build.progression=createCampaignProgression(character.progression)
     if(character.abilities!==undefined)build.abilities=createCampaignAbilities(character.abilities)
     for (const key of ['race','class','alignment']) if(character[key]!==undefined) {
       if(typeof character[key]!=='string'||character[key].length>100)throw Error('Identité de personnage invalide')

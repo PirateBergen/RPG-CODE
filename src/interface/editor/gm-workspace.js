@@ -17,6 +17,7 @@ function createDraftGmWorkspace({animationWorkshop,getDraftId,getDefinition,repl
   dialog.addEventListener('close',()=>{$('workspaceFiles').open=false;audioLibrary.setWorkspaceOpen(false);npcPanel.close();actionPanel.close();if(getDefinition())board.render(getDefinition().locations?.find(place=>place.id===locationId),selectedId,tokens())})
   $('workspaceNotes').addEventListener('input',()=>{replaceDefinition({...getDefinition(),preparationNotes:$('workspaceNotes').value});changed();status('Notes modifiées. Enregistrez le brouillon pour les conserver.')})
   setupDraftMapOverviewHelp(dialog)
+  const progressionPanel=createDraftProgressionPanel({getDefinition,commit,status})
   const npcPanel=createDraftNpcPanel({getDefinition,commit,status,getLocationId:()=>locationId})
   const actionPanel=createDraftGmActionPanel({animationWorkshop,getDefinition,getDraftId,commit,status,getLocationId:()=>locationId,audioLibrary})
   const battlePresentation=createDraftBattlePresentation({getDefinition,audioLibrary})
@@ -24,7 +25,7 @@ function createDraftGmWorkspace({animationWorkshop,getDraftId,getDefinition,repl
   const scenePanel=createDraftCombatScenePanel({getDefinition,commit,status,audioLibrary,battlePresentation,getPlace:()=>getDefinition().locations?.find(place=>place.id===locationId),presentation:scenePresentation})
   const playView=createDraftCampaignPlayView({getDefinition:()=>({...getDefinition(),title:$('title').value.trim() || getDefinition().title,description:$('description').value}),getDraftId,getLocationId:()=>locationId,audioLibrary,scenePresentation,battlePresentation,getState:()=>actionPanel.getState(),setState:value=>actionPanel.setState(value),subscribe:listener=>actionPanel.subscribe(listener),playAction:(action,place)=>actionPanel.play(action,place),onPreviewAbility})
   const renderNpcs=()=>npcPanel.render()
-  function render(){if(!getDefinition())return;renderMap();renderNpcs();actionPanel.render();scenePanel.render();$('workspaceNotes').value=getDefinition().preparationNotes || '';}
+  function render(){if(!getDefinition())return;renderMap();renderNpcs();progressionPanel.render();actionPanel.render();scenePanel.render();$('workspaceNotes').value=getDefinition().preparationNotes || '';}
   function open(key='campaign'){if(!getDefinition())return;render();goTab(key);status('Mode préparation locale. Aucun joueur connecté à cette carte.');if(!dialog.open)dialog.showModal();audioLibrary.setWorkspaceOpen(true);$('workspace-tab-'+key).focus({preventScroll:true})}
   $('openGmWorkspace').addEventListener('click',()=>open())
   return {render,open,showTab:goTab,preview:()=>playView.open()}

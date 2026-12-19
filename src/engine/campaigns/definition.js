@@ -7,6 +7,7 @@ function createCampaignDefinition(input) {
   if (!Array.isArray(input.characters) || !input.characters.length) throw Error("Personnages de campagne absents")
   const ids = new Set()
   const locations={}
+  if(input.progression!==undefined)locations.progression=createCampaignProgression(input.progression)
   if(input.audioTracks!==undefined)locations.audioTracks=createCampaignAudioTracks(input.audioTracks)
   if(input.mapGroups!==undefined)locations.mapGroups=createCampaignMapGroups(input.mapGroups)
   if(input.locations!==undefined){
@@ -31,6 +32,8 @@ function createCampaignDefinition(input) {
     if (!["hero", "companion"].includes(character.kind)) throw Error("Type de personnage inconnu")
     if (typeof character.portrait !== "string" || /[:\\]/.test(character.portrait) || character.portrait.startsWith("/") || character.portrait.split("/").some(part => !part || part === "." || part === "..") || !/\.(png|jpe?g|webp|svg)$/i.test(character.portrait)) throw Error("Portrait de personnage invalide")
     const build={}
+    if(character.startingLevel!==undefined){if(!Number.isSafeInteger(character.startingLevel)||character.startingLevel<1||character.startingLevel>1000)throw Error("Niveau de départ invalide");build.startingLevel=character.startingLevel}
+    if(character.progression!==undefined)build.progression=createCampaignProgression(character.progression)
     if(character.abilities!==undefined)build.abilities=createCampaignAbilities(character.abilities)
     for (const key of ['race','class','alignment']) if(character[key]!==undefined) {
       if(typeof character[key]!=='string'||character[key].length>100)throw Error('Identité de personnage invalide')

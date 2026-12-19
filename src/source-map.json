@@ -16,6 +16,7 @@
       "engine/campaigns/audio-library.js",
       "engine/campaigns/named-statuses.js",
       "engine/campaigns/combat-scenes.js",
+      "engine/campaigns/hero-progression.js",
       "engine/campaigns/rewards.js",
       "engine/campaigns/gm-actions.js",
       "engine/campaigns/gm-action-rules.js",
@@ -348,6 +349,7 @@
       "interface/editor/character-profile.js",
       "presentation/image-motion.js",
       "interface/editor/animation-workshop.js",
+      "interface/editor/progression-editor.js",
       "interface/editor/characters.js",
       "interface/editor/locations.js",
       "interface/editor/ability-progression.js",
@@ -392,7 +394,8 @@
       "presentation/styles/draft-combat-feedback.css",
       "presentation/styles/draft-combat-turn.css",
       "presentation/styles/draft-character-appearance.css",
-      "presentation/styles/draft-rewards.css"
+      "presentation/styles/draft-rewards.css",
+      "interface/editor/progression-editor.css"
     ]
   }
 }

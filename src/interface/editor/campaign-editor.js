@@ -50,7 +50,7 @@
   $('creation').addEventListener('submit',guard(event=>{
     event.preventDefault();const title=$('newTitle').value.trim();if(!title)throw Error('Saisissez un titre.')
     const base=copyMode?importCampaignDraft(exportCampaignDraft(ACTIVE_CAMPAIGN)):{schemaVersion:1,id:'campagne-'+uuid(),characters:[{...createDraftHero('heros','Mon premier héros'),...(guideCreation?{abilities:[createDraftStarterAbility()]}:{})}]}
-    open({draftId:uuid(),revision:0,definition:createCampaignDefinition({...base,title,description:''})});$('create').close();$('title').focus();if(guideCreation)onboarding.start(current)
+    open({draftId:uuid(),revision:0,definition:createCampaignDefinition({...base,progression:base.progression || defaultDraftProgression(),title,description:''})});$('create').close();$('title').focus();if(guideCreation)onboarding.start(current)
   }))
   $('editor').addEventListener('input',()=>mark(true))
   $('editor').addEventListener('submit',guard(event=>{

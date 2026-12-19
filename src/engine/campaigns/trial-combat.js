@@ -1,7 +1,7 @@
 // Pure local-preview rules. No storage, historical combat globals or network calls.
 function campaignTrialFighters(definition,state){
   const combat=state.combat;if(!combat)return []
-  return [...definition.characters.filter(actor=>combat.participants.includes(actor.id)).map(actor=>({id:actor.id,name:actor.name,side:'heroes',level:combat.play?.heroLevel || 1,actor:state.characters[actor.id],abilities:actor.abilities || [],refId:actor.id})),...combat.enemies.map(actor=>({id:actor.id,name:actor.name,side:'enemies',level:actor.level,actor,abilities:actor.abilities || [],refId:actor.enemyId}))]
+  return [...definition.characters.filter(actor=>combat.participants.includes(actor.id)).map(actor=>({id:actor.id,name:actor.name,side:'heroes',level:draftUsesHeroProgression(definition)&&!combat.play?.manualHeroLevel?draftCharacterLevel(definition,actor,state.characters[actor.id]):combat.play?.heroLevel || 1,actor:state.characters[actor.id],abilities:actor.abilities || [],refId:actor.id})),...combat.enemies.map(actor=>({id:actor.id,name:actor.name,side:'enemies',level:actor.level,actor,abilities:actor.abilities || [],refId:actor.enemyId}))]
 }
 function campaignTrialLog(state,text,detail={}){const play=state.combat.play;play.log=[...play.log,{turn:play.turn,round:state.round,text,...detail}].slice(-100)}
 function campaignTrialOutcome(definition,state){
@@ -18,17 +18,19 @@ function refreshCampaignTrialCombat(definition,input){
   }
   return state
 }
-function startCampaignTrialCombat(definition,input,{heroLevel=1,rules=null}={},random=Math.random){
+function startCampaignTrialCombat(definition,input,{heroLevel,rules=null}={},random=Math.random){
   if(!input.combat?.active)throw Error('Déclenchez d’abord une rencontre dans le menu Mobs ou avec un bouton MJ.')
   if(input.combat.play)throw Error('Les tours de ce combat sont déjà lancés.')
+  const automatic=!!draftUsesHeroProgression(definition)&&heroLevel===undefined;if(heroLevel===undefined)heroLevel=automatic?draftPartyLevel(definition,input):1
   if(!Number.isSafeInteger(heroLevel)||heroLevel<1||heroLevel>1000)throw Error('Niveau des héros : de 1 à 1 000.')
   const state=copyCampaignContent(reconcileCampaignActionSession(definition,input));state.round=1
   const checked=rules?createCampaignCombatScenes([{id:'scene-rules',name:'Règles',kind:'normal',audioId:'',introduction:'',rules}],definition)[0].rules:null
-  const rolls={},fighters=campaignTrialFighters(definition,state).filter(f=>f.actor.hp>0).map(f=>({...f,level:f.side==='heroes'?heroLevel:f.level}))
+  if(draftUsesHeroProgression(definition)&&!automatic)for(const character of definition.characters)state.characters[character.id]=draftProgressionActor(definition,character,state.characters[character.id],heroLevel)
+  const rolls={},fighters=campaignTrialFighters(definition,state).filter(f=>f.actor.hp>0).map(f=>({...f,level:f.side==='heroes'&&!automatic?heroLevel:f.level}))
   if(checked?.initiative==='dice')for(const f of fighters){const sample=random();if(!Number.isFinite(sample)||sample<0||sample>=1)throw Error('Jet d’initiative invalide.');const ratio=key=>Math.max(0,f.actor.stats?.[key] || 0)/(Math.max(0,f.actor.stats?.[key] || 0)+10+Math.min(99,f.level)),bonus=Math.min(4,Math.floor(4*ratio('perspi'))+Math.min(2,Math.floor(3*ratio('chance')))),natural=1+Math.floor(sample*12);rolls[f.id]={natural,bonus,total:natural+bonus}}
   const order=fighters.sort((a,b)=>checked?.initiative==='dice'?rolls[b.id].total-rolls[a.id].total:(b.actor.stats?.perspi || 0)-(a.actor.stats?.perspi || 0)).map(f=>f.id)
-  state.combat.play={heroLevel,order,index:0,turn:0,usage:{},log:[],outcome:null,...(checked?{rules:checked,rolls}:{})}
-  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+' (progression des attaques ; statistiques de la fiche conservées).',{kind:'setup'})
+  state.combat.play={heroLevel,...(draftUsesHeroProgression(definition)?{manualHeroLevel:!automatic}:{}),order,index:0,turn:0,usage:{},log:[],outcome:null,...(checked?{rules:checked,rolls}:{})}
+  campaignTrialLog(state,'Combat jouable lancé. Ordre : '+(checked?.initiative==='dice'?'D12 + bonus de perspicacité et de chance':'perspicacité décroissante')+'. Niveau des héros '+heroLevel+(draftUsesHeroProgression(definition)?' (statistiques et capacités évolutives appliquées).':' (progression des attaques ; statistiques de la fiche conservées).'),{kind:'setup'})
   for(const fighter of fighters)if(rolls[fighter.id]){const r=rolls[fighter.id];campaignTrialLog(state,fighter.name+' · initiative D12 : '+r.natural+' + '+r.bonus+' = '+r.total,{roll:{kind:'initiative',actorId:fighter.id,name:fighter.name,side:fighter.side,dice:12,natural:r.natural,bonus:r.bonus,total:r.total}})}
   return refreshCampaignTrialCombat(definition,state)
 }

@@ -5,8 +5,8 @@ function createDraftHero(id, name = 'Nouveau héros') {
 // Validate the whole draft before replacing a character; keep identities and dependencies.
 function updateDraftCharacter(definition, id, changes) {
   if (!definition.characters.some(c=>c.id===id)) throw Error('Personnage introuvable')
-  const profile=Object.fromEntries(['race','class','alignment','customInfo','appearance'].filter(key=>changes[key]!==undefined).map(key=>[key,changes[key]]))
-  return createCampaignDefinition({...definition,characters:definition.characters.map(c=>c.id===id?{...c,...profile,name:changes.name,stats:changes.stats,mainStat:changes.mainStat}:c)})
+  const profile=Object.fromEntries(['race','class','alignment','customInfo','appearance','startingLevel','progression'].filter(key=>changes[key]!==undefined).map(key=>[key,changes[key]]))
+  return createCampaignDefinition({...definition,characters:definition.characters.map(c=>{if(c.id!==id)return c;const next={...c,...profile,name:changes.name,stats:changes.stats,mainStat:changes.mainStat};if(next.progression===null)delete next.progression;return next})})
 }
 function removeDraftCharacter(definition, id) {
   if (!definition.characters.some(c=>c.id===id)) throw Error('Personnage introuvable')
@@ -17,6 +17,7 @@ function removeDraftCharacter(definition, id) {
 function createDraftCharacterPanel({getDefinition,replaceDefinition,changed,message,guard,onAbilities}) {
   const $=id=>document.getElementById(id), dialog=$('characterDialog'), fields=$('characterStats')
   const profile=createDraftCharacterProfile()
+  const startingLabel=document.createElement('label'),starting=document.createElement('input');startingLabel.textContent='Niveau de départ';starting.id='characterStartingLevel';starting.type='number';starting.min=1;starting.max=1000;starting.value=1;startingLabel.append(starting);$('characterMainStat').after(startingLabel);const baseHint=document.createElement('p');baseHint.className='hint';baseHint.textContent='Les valeurs saisies sont les références du niveau 1. La progression calcule les gains jusqu’au niveau de départ, sans modifier ces valeurs.';startingLabel.after(baseHint);const override=document.createElement('details');override.id='heroProgressionOverride';override.innerHTML='<summary>Exception de progression pour ce héros (facultatif)</summary>';document.getElementById('characterError').before(override);const growth=createDraftProgressionFields(override,{prefix:'heroGrowth',inherit:true})
   let selected=null, pendingHero=null
   for(const [key,label] of Object.entries(DRAFT_CHARACTER_STATS)) {
     const wrapper=document.createElement('div'), title=document.createElement('label'),input=document.createElement('input')
@@ -38,7 +39,7 @@ function createDraftCharacterPanel({getDefinition,replaceDefinition,changed,mess
   function edit(c, isNew=false) {
     pendingHero=isNew?c:null
     selected=c.id;$('characterName').value=c.name
-    profile.open(c)
+    profile.open(c);starting.value=c.startingLevel || 1;growth.set(c.progression);override.open=!!c.progression
     const stats=c.stats || createDraftHero('preview').stats
     for(const key of Object.keys(DRAFT_CHARACTER_STATS))$('stat-'+key).value=stats[key]
     $('characterMainStat').value=c.mainStat || 'force';$('characterError').textContent='';dialog.showModal();$('characterName').focus()
@@ -54,7 +55,7 @@ function createDraftCharacterPanel({getDefinition,replaceDefinition,changed,mess
       const stats=Object.fromEntries(Object.keys(DRAFT_CHARACTER_STATS).map(key=>[key,$('stat-'+key).valueAsNumber]))
       if(Object.values(stats).some(value=>!Number.isSafeInteger(value)))throw Error('Utilisez des nombres entiers pour les statistiques.')
       const d=pendingHero?createCampaignDefinition({...getDefinition(),characters:[...getDefinition().characters,pendingHero]}):getDefinition()
-      replaceDefinition(updateDraftCharacter(d,selected,{name,stats,mainStat:$('characterMainStat').value,...profile.read()}));changed();render();dialog.close();message('Fiche modifiée. Enregistrez le brouillon pour la conserver.')
+      replaceDefinition(updateDraftCharacter(d,selected,{name,stats,mainStat:$('characterMainStat').value,startingLevel:starting.valueAsNumber,progression:growth.read(),...profile.read()}));changed();render();dialog.close();message('Fiche modifiée. Enregistrez le brouillon pour la conserver.')
     }catch(error){$('characterError').textContent=error.message}
   })
   $('characterRemove').addEventListener('click',()=>{

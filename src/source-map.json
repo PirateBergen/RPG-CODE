@@ -341,6 +341,7 @@
       "presentation/audio/draft-map-audio.js",
       "presentation/draft-map-transition.js",
       "presentation/draft-combat-feedback.js",
+      "presentation/draft-combat-turn.js",
       "interface/editor/character-profile.js",
       "presentation/image-motion.js",
       "interface/editor/animation-workshop.js",
@@ -384,7 +385,8 @@
       "interface/editor/context-help.css",
       "interface/editor/combat-play-skin.css",
       "presentation/styles/draft-map-transition.css",
-      "presentation/styles/draft-combat-feedback.css"
+      "presentation/styles/draft-combat-feedback.css",
+      "presentation/styles/draft-combat-turn.css"
     ]
   }
 }

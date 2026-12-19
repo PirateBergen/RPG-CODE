@@ -60,6 +60,7 @@ function createDraftAbilityPanel({animationWorkshop,getDefinition,replaceDefinit
     $('abilityEffect').value=ability?.effect.kind || 'none';$('abilityEffectValue').value=ability?.effect.value ?? 0;$('abilityEffectTurns').value=ability?.effect.turns ?? 1;$('abilityPreset').value=ability?.visual.preset || 'slash';$('abilityColor').value=ability?.visual.color || '#d8b477';$('abilityIntensity').value=ability?.visual.intensity || 2;sequenceEditor.open(ability);$('abilityError').textContent='';$('abilityRemove').hidden=!ability;contextual.open(ability);$('abilityDialog').showModal();$('abilityName').focus()
   }
   function preview(ability) {
+    $('abilityPreview').dataset.liveGame=String(document.getElementById('campaignPlayPreview').open)
     resolveCampaignAbilityLevel(ability,$('abilityTestLevel').valueAsNumber)
     previewAbility=ability;$('abilityPreviewLevel').value=$('abilityTestLevel').value
     $('abilityPreviewTitle').textContent=ability.name;$('abilityPreviewActor').textContent=owner().name
@@ -69,7 +70,7 @@ function createDraftAbilityPanel({animationWorkshop,getDefinition,replaceDefinit
     $('abilityPreviewScene').selectedIndex=$('abilityPreviewScene').options.length>1?1:0;setBackdrop();$('abilityPreviewPart').value='all'
     $('abilityPreview').showModal();replay();$('abilityReplay').onclick=replay;$('abilityPreviewClose').focus({preventScroll:true});$('abilityPreview').scrollTop=0
   }
-  function quickPreview(phase,title){try{
+  function quickPreview(phase,title){try{$('abilityPreview').dataset.liveGame='false';
     const sequence=draftSequenceModel('magic');for(const key of Object.keys(CAMPAIGN_SEQUENCE_PHASES))sequence[key].enabled=false;sequence.launch=phase
     const ability={id:'ability-effect-preview',kind:'special',name:title,description:'',type:'effect',dice:6,stat:'none',target:'enemy',powerMin:0,powerMax:0,cooldown:0,uses:0,effect:{kind:'none',value:0,turns:0},visual:{preset:'slash',color:phase.color,intensity:2,sequence},announcement:{mode:'none',text:''}}
     const previous=$('abilityTestLevel').value;$('abilityTestLevel').value=1;try{preview(createCampaignAbilities([ability])[0])}finally{$('abilityTestLevel').value=previous}

@@ -395,7 +395,8 @@
       "presentation/styles/draft-combat-turn.css",
       "presentation/styles/draft-character-appearance.css",
       "presentation/styles/draft-rewards.css",
-      "interface/editor/progression-editor.css"
+      "interface/editor/progression-editor.css",
+      "interface/editor/game-menu-skin.css"
     ]
   }
 }

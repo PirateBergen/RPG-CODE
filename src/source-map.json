@@ -374,6 +374,7 @@
       "interface/editor/play-dice.js",
       "interface/editor/encounter-picker.js",
       "interface/editor/initiative-screen.js",
+      "interface/editor/play-view-menus.js",
       "interface/editor/campaign-play-view.js",
       "interface/editor/battle-presentation.js",
       "interface/editor/combat-scenes.js",

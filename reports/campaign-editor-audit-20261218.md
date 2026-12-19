@@ -26,3 +26,9 @@ Réduction des fichiers publics par rapport à 52835c3, hors compression : JavaS
 Contrôles : assemblage synchronisé, syntaxe du JavaScript public, suite ordinaire, guide de création sur quatre formats, rencontres multi-mobs sur quatre formats et contrôles de publication.
 
 Aucun blocage observé dans ce périmètre. Avant de nouvelles fonctions, un petit lot dédié au découpage de la coordination de l’aperçu serait utile. Éviter une réécriture générale ou un changement de format de sauvegarde pour ce nettoyage.
+
+## Premier lot de rangement — 20261218.19
+
+Les menus Cartes, Héros, PNJ, Boutons MJ et Récompenses sont extraits dans `play-view-menus.js`, chargé avant le coordinateur dans le manifeste. Les six fonctions déplacées (avec le filtre de lieu) ont été comparées à leur version précédente : contenu identique après retrait des seules lectures de contexte explicites. Les actions injectées gardent les confirmations et la même session temporaire ; aucun chemin de stockage, identifiant sauvegardé ou lien de média n’est modifié. Aucun CSS n’est changé dans ce lot afin de conserver la cascade existante.
+
+Validation : suite ordinaire, parcours des menus de l’aperçu, récompenses/XP et rencontres multi-mobs sur les quatre formats d’écran. Le raccordement du catalogue de cartes a été corrigé pendant ces vérifications, avant publication. La consolidation des styles reste un lot indépendant, à envisager uniquement si elle apporte un gain de maintenance suffisant.

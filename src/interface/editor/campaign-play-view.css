@@ -45,3 +45,28 @@
 @media(prefers-reduced-motion:reduce){.draft-battle-presentation,.draft-battle-presentation *{animation:none!important}}
 
 #campaignPlayPreview #playPreviewNpc{bottom:22%}#campaignPlayPreview #playPreviewEmpty{position:absolute;top:25%;left:10%;right:10%;z-index:2}@media(max-height:450px){#campaignPlayPreview #playPreviewNpc{bottom:28%}}
+
+/* Game-only chrome: optional assistance and settings float over the scene. */
+#campaignPlayPreview .play-preview-header>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#campaignPlayPreview .play-preview-header{justify-content:flex-end;background:none}
+#campaignPlayPreview .play-preview-footer{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);background:none}
+#campaignPlayPreview .play-preview-footer:has(.workspace-error){top:58px;left:auto;right:12px;width:auto;height:auto;padding:6px 10px;margin:0;clip-path:none;max-width:min(400px,80vw);background:#211019ed;border:1px solid #cf766e;z-index:8}
+#playPreviewSettings{position:absolute;top:8px;left:58px;z-index:8;margin:0;padding:0;border:0;background:none;max-width:calc(100% - 120px)}
+#playPreviewSettings>summary{list-style:none;min-height:40px;padding:10px 12px;border:1px solid #b5925577;border-radius:8px;background:#071019db;color:#f6dfab;font-size:12px;cursor:pointer}
+#playPreviewSettings>summary::-webkit-details-marker{display:none}
+#campaignPlayPreview #playPreviewSettings .play-preview-scene-tools{position:static;margin-top:6px;max-width:300px;padding:10px;background:#071019f5;border:1px solid #b5925577}
+#playPreviewHelpRoot{position:absolute;inset:8px auto auto 10px;z-index:9;max-width:calc(100% - 20px);pointer-events:none}
+#playPreviewHelpRoot .play-help-title{display:none}#playPreviewHelpRoot>button,#playPreviewHelpRoot>aside{pointer-events:auto}
+#playPreviewHelpRoot>button{width:40px;height:40px;min-height:40px;margin:0;padding:0;border-radius:50%;background:#071019db;color:#f6dfab;border:1px solid #b5925577;font:20px Georgia,serif}
+#playGameHelp{width:420px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 120px);overflow:auto;box-sizing:border-box;margin-top:8px;background:#101b24f5}
+#campaignPlayPreview:has(#playGameHelp:not([hidden])) #playPreviewSettings{visibility:hidden}
+#campaignPlayPreview .play-preview-viewport{box-shadow:none}
+#campaignPlayPreview #playPreviewMapImage{object-fit:cover}
+#playPreviewSettings{left:10px}
+#playPreviewHelpRoot{left:10px;right:10px;width:auto;max-width:none;display:flex;flex-direction:column;align-items:flex-end}
+#playPreviewHelpRoot>button{margin-right:52px}
+#playGameHelp{max-width:100%;align-self:flex-end}
+#campaignPlayPreview:has(#playGameHelp:not([hidden])) #playPreviewSettings{visibility:visible}
+#campaignPlayPreview.trial-combat-visible #playPreviewSettings{display:none}
+#playCombatTurnBanner{right:114px}
+#playPreviewHelpRoot{padding:0;border:0;border-radius:0;background:none;box-shadow:none}

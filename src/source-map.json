@@ -21,6 +21,7 @@
       "engine/campaigns/gm-actions.js",
       "engine/campaigns/gm-action-rules.js",
       "engine/campaigns/trial-combat.js",
+      "engine/campaigns/preview-dice.js",
       "engine/campaigns/definition.js",
       "engine/campaigns/draft-format.js",
       "campaigns/prophetie-des-mouches/characters/base-stats.js",
@@ -370,6 +371,7 @@
       "interface/editor/gm-actions.js",
       "interface/editor/trial-combat-panel.js",
       "interface/editor/combat-history.js",
+      "interface/editor/play-dice.js",
       "interface/editor/campaign-play-view.js",
       "interface/editor/battle-presentation.js",
       "interface/editor/combat-scenes.js",
@@ -396,7 +398,9 @@
       "presentation/styles/draft-character-appearance.css",
       "presentation/styles/draft-rewards.css",
       "interface/editor/progression-editor.css",
-      "interface/editor/game-menu-skin.css"
+      "interface/editor/game-menu-skin.css",
+      "interface/editor/play-dice.css",
+      "interface/editor/combat-readability.css"
     ]
   }
 }

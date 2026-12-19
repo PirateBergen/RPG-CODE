@@ -1,0 +1,28 @@
+/* Keep the historical PNGs, give the turn and actual outcome priority. */
+#campaignPlayPreview #playPreviewDrawer[data-combat=false],#campaignPlayPreview #playPreviewDrawer[data-combat=true]{bottom:var(--trial-controls-space,190px)}
+#campaignPlayPreview #playPreviewDrawer[data-combat=false]{max-height:min(70dvh,calc(100dvh - 64px - var(--trial-controls-space,190px)))}
+#campaignPlayPreview:has(#playPreviewDrawer:not([hidden])) #playFreeDiceHistory{display:none}
+#playPreviewDrawer[data-combat=true] #playCombatTurn{margin:4px 0 10px;padding:10px;font-size:14px;letter-spacing:.5px;line-height:1.5}
+#playPreviewDrawer[data-combat=true] .trial-actor-heading{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0;padding-bottom:8px;border-bottom:1px solid #c99f5838}
+#playPreviewDrawer[data-combat=true] .trial-actor-heading h4{margin:0!important}#playPreviewDrawer[data-combat=true] .trial-actor-heading p{flex-basis:100%;margin:0}
+#playPreviewDrawer[data-combat=true] .trial-actor-heading img{width:40px;height:40px}
+.trial-last-result{padding:10px;margin:8px 0;border-left:3px solid #d6a45a;background:#07151ee6;font:12px/1.5 Georgia,serif;color:#f0e8c8}.trial-last-result strong{font:11px/1.5 Cinzel,serif;color:#ffe0a8}.trial-last-result p{margin:4px 0}
+#playPreviewDrawer[data-combat=true] .trial-action-card{margin:10px 0;padding:12px}
+#playPreviewDrawer .trial-action-card .trial-attack-name{font-size:13px;line-height:1.5}
+.trial-attack-description{margin:6px 0;font-size:12px}.trial-attack-description>summary{cursor:pointer;color:#aebfc8;min-height:32px;padding:6px 0}
+#playPreviewDrawer .trial-action-card select{margin-top:6px;font-size:13px;min-height:40px}
+#playPreviewDrawer .trial-action-card button{font-size:12px;min-height:44px}
+#playCombatStart{display:block;width:100%;min-height:48px!important;margin:14px 0!important;border-color:#d6a45a!important;background:linear-gradient(#254854,#0c2532)!important;color:#ffe0a8!important;font:13px Cinzel,serif!important}
+.trial-preparation-rolls{padding:8px 10px;background:#07151ec9;border:1px solid #c99f5838;border-radius:6px;font:12px/1.5 Georgia,serif}.trial-preparation-rolls p{margin:5px 0}.trial-start-settings{margin:10px 0;font-size:12px}.trial-start-settings>summary,.trial-order>summary{min-height:38px;cursor:pointer;padding:8px 0;color:#d8c38b}
+#playCombatPreparation{font:14px/1.5 Cinzel,serif;color:#ffe0a8}
+#playPreviewDrawer[data-combat=true] .trial-roster{border-top:1px solid #c99f5838;margin-top:12px}
+#playPreviewDrawer[data-combat=true] .trial-roster>summary{font-size:12px;min-height:40px}
+@media(max-height:450px){#playPreviewDrawer[data-combat=true] .trial-actor-heading img{width:28px;height:28px}.trial-last-result{padding:6px;margin:6px 0}}
+#playPreviewDrawer[data-combat=true] .play-preview-drawer-heading{flex-wrap:nowrap;gap:6px}
+#playPreviewDrawer[data-combat=true] .play-preview-drawer-heading h3{flex:1 1 auto;min-width:0;font-size:12px}
+#playPreviewDrawer[data-combat=true] .play-preview-drawer-heading button{font-size:10px;min-height:32px;padding:5px 7px}
+#playPreviewDrawer[data-combat=true] .trial-actor-heading{flex-wrap:nowrap;text-align:left}
+#playPreviewDrawer[data-combat=true] .trial-actor-heading h4{display:none}
+#playPreviewDrawer[data-combat=true] .trial-actor-heading p{flex:1 1 auto;font-size:12px;line-height:1.4}
+#campaignPlayPreview:has(#playPreviewNpc:not([hidden])) #demoPlayHelp,#campaignPlayPreview.trial-combat-visible #demoPlayHelp{display:none}
+#demoPlayHelp{font-family:Cinzel,serif;background:radial-gradient(circle at 50% 0%,#bf964326,transparent 26%),linear-gradient(#14120ef7,#080a0cfc);border-color:#b7915099;color:#f0e8c8}

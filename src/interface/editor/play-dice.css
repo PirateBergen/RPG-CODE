@@ -1,0 +1,24 @@
+/* Same dice PNGs, black ornament, hover and critical palette as the live game. */
+#playDiceBar{position:absolute;right:12px;bottom:calc(var(--trial-dock-space,112px) + 8px);z-index:8;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;max-width:calc(100% - 24px);padding:12px 16px;background:none;border:0;border-radius:4px;isolation:isolate;font-family:Cinzel,serif}
+#playDiceBar::before{content:'';position:absolute;inset:-6px -10px;background:url('images/boutonnoirlarge.png') center/100% 100% no-repeat;filter:drop-shadow(0 0 18px #0008);pointer-events:none;z-index:-1}
+#playDiceBar button{position:relative;display:flex;align-items:center;justify-content:center;width:46px;height:46px;min-height:46px;flex:none;margin:0;padding:2px;background:none;border:0;border-radius:0;box-shadow:none;line-height:0;transition:transform .15s,filter .15s}
+#playDiceBar img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 2px 4px #000b);pointer-events:none}
+#playDiceBar button:hover{transform:scale(1.2);filter:drop-shadow(0 0 8px #1ec8dcb3) brightness(1.2)}#playDiceBar button:active{transform:scale(.9)}
+#playDiceBar #playDiceToggle{width:22px;color:#f0e8c8;font:20px Cinzel,serif}#playDiceBar.collapsed button:not(#playDiceToggle){display:none}
+#playDiceBar [data-mob-dice] img{filter:drop-shadow(0 0 6px red) drop-shadow(0 2px 4px #000b)}#playDiceBar [data-mob-dice] span{position:absolute;right:0;top:0;color:#f88;font:12px Cinzel,serif;text-shadow:0 0 4px #000}
+#playFreeDiceHistory{position:absolute;right:12px;bottom:calc(var(--trial-controls-space,190px) + 8px);z-index:7;width:240px;max-width:calc(100% - 24px);max-height:30dvh;padding:8px 12px;border:1px solid #b59152ad;border-radius:10px;background:linear-gradient(#120e0af7,#080808fa);color:#f0e1bc;box-shadow:0 0 0 1px #482e10f2,0 0 24px #000d;font:11px/1.5 Cinzel,serif;overflow:auto;scrollbar-width:thin}
+#playFreeDiceHistoryToggle{display:block;width:100%;padding:0;margin:0;min-height:32px;font:11px Cinzel,serif;background:none;border:0;color:#f2d7a6;text-align:left}
+#playFreeDiceEntries p{padding:6px 0;margin:0;border-top:1px solid #b5915229;overflow-wrap:anywhere}.dice-critical{color:#f5d060;text-shadow:0 0 8px #d4a835}.dice-fail{color:#f55}
+#playDiceChoice{width:min(480px,calc(100% - 28px));max-height:calc(100dvh - 28px);padding:24px;border:1px solid #c2a16a;border-radius:14px;background:linear-gradient(140deg,#202c3c,#0c121b);box-shadow:0 18px 60px #000;color:#f6e8cc;font:16px/1.5 Georgia,serif}
+#playDiceChoice h2{font:22px Georgia,serif;color:#ffe0a4;margin:0 0 12px}#playDiceChoice label{margin:12px 0;display:flex;align-items:center;gap:12px}#playDiceChoice select{max-width:65%;margin-left:auto;padding:9px;background:#142132;color:#fff;border:1px solid #a3b3c5;border-radius:5px;font:inherit}
+#playDiceChoice button{display:block;width:100%;min-height:46px;margin:10px 0;padding:10px 14px;font:inherit;border:1px solid #b99b6a;border-radius:7px;background:#293b50;color:#fff0cf}#playDiceChoiceHint{font-size:13px}
+#playFreeDiceResult{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:12;display:flex;flex-direction:column;align-items:center;gap:18px;max-width:90%;text-align:center;pointer-events:none;color:#1ec8dc;text-shadow:0 0 18px #1eb4c880,0 2px 12px #000c}
+#playFreeDiceResult.crit .draft-dice-face{border-color:#d4a835e6;color:#f5d060;text-shadow:0 0 20px gold}#playFreeDiceResult.crit .draft-dice-result{color:#f5d060}#playFreeDiceResult.fail .draft-dice-face{border-color:#b42828e6;color:#f55;text-shadow:0 0 20px red}#playFreeDiceResult.fail .draft-dice-result{color:#f55}#playFreeDiceResult.mj-roll .draft-dice-face{border-color:#d4a835b3;color:#d4a835e6}
+#campaignPlayPreview #playPreviewHealth{bottom:calc(var(--trial-controls-space,190px) + 8px)}
+#campaignPlayPreview #playPreviewDrawer{bottom:var(--trial-controls-space,190px)}#playCombatHistories{bottom:var(--trial-controls-space,190px)}
+@media(max-width:700px){#playDiceBar{gap:3px;padding:7px 10px;max-width:calc(100% - 24px)}#playDiceBar button,#playDiceBar img{width:36px;height:36px;min-height:36px}#playFreeDiceHistory{max-height:24dvh}#playDiceChoice{padding:17px}}
+@media(max-height:450px){#playDiceBar{gap:3px;padding:4px 8px}#playDiceBar button,#playDiceBar img{width:32px;height:32px;min-height:32px}#playFreeDiceResult{gap:6px;top:40%}#playFreeDiceHistory{max-height:24dvh}}
+@media(prefers-reduced-motion:reduce){#playDiceBar button{transition:none}}
+@media(max-width:380px){#playDiceBar button,#playDiceBar img{width:32px;height:32px;min-height:32px}}
+@media(max-height:450px) and (min-width:600px){#campaignPlayPreview .play-preview-nav{left:8px;transform:none;max-width:calc(100% - 362px)}#playDiceBar{bottom:8px;max-width:330px}}
+#campaignPlayPreview:has(#playPreviewNpc:not([hidden])) #playFreeDiceHistory{display:none}

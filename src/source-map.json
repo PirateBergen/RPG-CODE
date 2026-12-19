@@ -406,7 +406,8 @@
       "interface/editor/play-dice.css",
       "interface/editor/combat-readability.css",
       "interface/editor/encounter-picker.css",
-      "interface/editor/initiative-screen.css"
+      "interface/editor/initiative-screen.css",
+      "interface/editor/battle-ceremony.css"
     ]
   }
 }

@@ -369,6 +369,7 @@
       "interface/editor/gm-action-fields.js",
       "interface/editor/gm-action-player.js",
       "interface/editor/gm-actions.js",
+      "interface/editor/combat-targeting.js",
       "interface/editor/trial-combat-panel.js",
       "interface/editor/combat-history.js",
       "interface/editor/play-dice.js",
@@ -407,7 +408,8 @@
       "interface/editor/combat-readability.css",
       "interface/editor/encounter-picker.css",
       "interface/editor/initiative-screen.css",
-      "interface/editor/battle-ceremony.css"
+      "interface/editor/battle-ceremony.css",
+      "interface/editor/combat-targeting.css"
     ]
   }
 }
